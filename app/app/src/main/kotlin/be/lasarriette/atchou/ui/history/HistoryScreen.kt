@@ -7,6 +7,16 @@ import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items as rowItems
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +24,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -45,7 +56,7 @@ import be.lasarriette.atchou.data.Post
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HistoryScreen(onNewPost: () -> Unit, viewModel: HistoryViewModel = appViewModel { HistoryViewModel(it) }) {
+fun HistoryScreen(onNewPost: () -> Unit, onOpen: (Int) -> Unit, viewModel: HistoryViewModel = appViewModel { HistoryViewModel(it) }) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   var showSettings by remember { mutableStateOf(false) }
   var toDelete by remember { mutableStateOf<Post?>(null) }
@@ -87,8 +98,14 @@ fun HistoryScreen(onNewPost: () -> Unit, viewModel: HistoryViewModel = appViewMo
           verticalArrangement = Arrangement.spacedBy(12.dp),
           modifier = Modifier.fillMaxSize(),
         ) {
+          if (state.schedule.items.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }, key = "upcoming") {
+              Upcoming(state, viewModel, onOpen)
+            }
+          }
           items(state.posts, key = { it.id }) { post ->
-            PostCard(post, viewModel.url(post.imageUrl), viewModel.authHeader(), onDelete = { toDelete = post })
+            val planned = state.schedule.items.firstOrNull { it.postId == post.id }?.at
+            PostCard(post, planned, viewModel.url(post.imageUrl), viewModel.authHeader(), onOpen = { onOpen(post.id) }, onDelete = { toDelete = post })
           }
         }
       }
@@ -121,25 +138,65 @@ fun HistoryScreen(onNewPost: () -> Unit, viewModel: HistoryViewModel = appViewMo
   }
 }
 
+private val dateTime = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(Locale.getDefault())
+private val dateOnly = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())
+
+private fun localTime(iso: String): ZonedDateTime? =
+  runCatching { Instant.parse(if (iso.endsWith("Z") || "+" in iso) iso else iso + "Z").atZone(ZoneId.systemDefault()) }.getOrNull()
+
 @Composable
-private fun PostCard(post: Post, imageUrl: String, authHeader: String?, onDelete: () -> Unit) {
-  Card(modifier = Modifier.fillMaxWidth()) {
+private fun imageModel(url: String, authHeader: String?) =
+  ImageRequest.Builder(LocalContext.current).data(url).apply {
+    authHeader?.let { httpHeaders(NetworkHeaders.Builder().add("Authorization", it).build()) }
+  }.build()
+
+@Composable
+private fun Upcoming(state: HistoryState, viewModel: HistoryViewModel, onOpen: (Int) -> Unit) {
+  val byId = state.posts.associateBy { it.id }
+  Column {
+    Text(stringResource(R.string.history_upcoming), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      rowItems(state.schedule.items.filter { it.postId in byId }) { item ->
+        val post = byId.getValue(item.postId)
+        Column(modifier = Modifier.width(120.dp).clickable { onOpen(post.id) }) {
+          AsyncImage(
+            model = imageModel(viewModel.url(post.imageUrl) + "?v=${post.imageVersion}", viewModel.authHeader()),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxWidth().aspectRatio(5f / 3f),
+          )
+          Text(localTime(item.at)?.format(dateTime) ?: item.at, style = MaterialTheme.typography.labelSmall)
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun PostCard(post: Post, planned: String?, imageUrl: String, authHeader: String?, onOpen: () -> Unit, onDelete: () -> Unit) {
+  Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
     AsyncImage(
-      model = ImageRequest.Builder(LocalContext.current).data(imageUrl).apply {
-        authHeader?.let { httpHeaders(NetworkHeaders.Builder().add("Authorization", it).build()) }
-      }.build(),
-      contentDescription = stringResource(R.string.history_post_by, post.author),
+      model = imageModel("$imageUrl?v=${post.imageVersion}", authHeader),
+      contentDescription = stringResource(R.string.history_post_by, post.sender),
       contentScale = ContentScale.Crop,
       modifier = Modifier.fillMaxWidth().aspectRatio(5f / 3f),
     )
+    val badges = listOfNotNull(
+      stringResource(R.string.history_pinned).takeIf { post.pinned },
+      stringResource(R.string.history_excluded).takeIf { post.excludeFromRotation },
+      (planned ?: post.showOn)?.let { at -> stringResource(R.string.history_planned, (localTime(at)?.format(dateOnly) ?: at.take(10))) },
+    )
+    if (badges.isNotEmpty()) {
+      Text(badges.joinToString(" · "), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 12.dp, top = 4.dp))
+    }
     Row(
       modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Column(modifier = Modifier.weight(1f)) {
-        Text(post.author.ifBlank { stringResource(R.string.history_no_author) }, style = MaterialTheme.typography.titleSmall)
+        Text(post.sender.ifBlank { post.author }, style = MaterialTheme.typography.titleSmall)
         Text(
-          listOfNotNull(post.createdAt.take(10), post.sender.takeIf { it.isNotBlank() }?.let { stringResource(R.string.history_sent_by, it) }).joinToString(" · "),
+          listOfNotNull(post.createdAt.take(10), post.author.takeIf { it.isNotBlank() }?.let { stringResource(R.string.history_drawn_by, it) }).joinToString(" · "),
           style = MaterialTheme.typography.bodySmall,
         )
       }

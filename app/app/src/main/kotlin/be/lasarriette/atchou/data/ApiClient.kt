@@ -24,7 +24,28 @@ data class Post(
   @SerialName("exclude_from_rotation") val excludeFromRotation: Boolean = false,
   @SerialName("show_author") val showAuthor: Boolean = false,
   @SerialName("image_url") val imageUrl: String,
+  val overlay: List<OverlayItem> = emptyList(),
+) {
+  /** Changes when the drawing or label does, so cached thumbnails are not stale. */
+  val imageVersion get() = "$overlay$author$showAuthor".hashCode()
+}
+
+/** Fields that can be edited after posting; only the non-null ones are sent. */
+data class PostEdit(
+  val author: String? = null,
+  val showAuthor: Boolean? = null,
+  val pinned: Boolean? = null,
+  val excludeFromRotation: Boolean? = null,
+  /** "" clears the date. */
+  val showOn: String? = null,
+  val overlay: List<OverlayItem>? = null,
 )
+
+@Serializable
+data class ScheduleItem(val at: String, @SerialName("post_id") val postId: Int, val kind: String = "rotation")
+
+@Serializable
+data class Schedule(val current: Int? = null, val items: List<ScheduleItem> = emptyList())
 
 @Serializable
 data class PostOptions(
@@ -144,6 +165,26 @@ class ApiClient(
     execute(Request.Builder().url(url("/posts")).build()).use {
       json.decodeFromString(it.body!!.string())
     }
+  }
+
+  suspend fun getPost(id: Int): Post = withContext(Dispatchers.IO) {
+    execute(Request.Builder().url(url("/posts/$id")).build()).use { json.decodeFromString(it.body!!.string()) }
+  }
+
+  suspend fun updatePost(id: Int, e: PostEdit): Post = withContext(Dispatchers.IO) {
+    val body = kotlinx.serialization.json.buildJsonObject {
+      e.author?.let { put("author", kotlinx.serialization.json.JsonPrimitive(it)) }
+      e.showAuthor?.let { put("show_author", kotlinx.serialization.json.JsonPrimitive(it)) }
+      e.pinned?.let { put("pinned", kotlinx.serialization.json.JsonPrimitive(it)) }
+      e.excludeFromRotation?.let { put("exclude_from_rotation", kotlinx.serialization.json.JsonPrimitive(it)) }
+      e.showOn?.let { put("show_on", if (it.isEmpty()) kotlinx.serialization.json.JsonNull else kotlinx.serialization.json.JsonPrimitive(it)) }
+      e.overlay?.let { put("overlay", json.parseToJsonElement(Overlay.encode(it))) }
+    }.toString().toRequestBody("application/json".toMediaType())
+    execute(Request.Builder().url(url("/posts/$id")).patch(body).build()).use { json.decodeFromString(it.body!!.string()) }
+  }
+
+  suspend fun schedule(days: Int = 7): Schedule = withContext(Dispatchers.IO) {
+    execute(Request.Builder().url(url("/schedule?days=$days")).build()).use { json.decodeFromString(it.body!!.string()) }
   }
 
   suspend fun authors(): List<String> = withContext(Dispatchers.IO) {

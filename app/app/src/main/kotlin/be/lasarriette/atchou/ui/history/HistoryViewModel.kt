@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import be.lasarriette.atchou.AtchouApp
 import be.lasarriette.atchou.data.Post
+import be.lasarriette.atchou.data.Schedule
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -12,6 +13,7 @@ import kotlinx.coroutines.launch
 
 data class HistoryState(
   val posts: List<Post> = emptyList(),
+  val schedule: Schedule = Schedule(),
   val loading: Boolean = false,
   val error: String? = null,
 )
@@ -39,7 +41,8 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
       _state.update { it.copy(loading = true, error = null) }
       try {
         val posts = atchou.api.listPosts()
-        _state.update { it.copy(posts = posts, loading = false) }
+        val schedule = runCatching { atchou.api.schedule() }.getOrDefault(Schedule())
+        _state.update { it.copy(posts = posts, schedule = schedule, loading = false) }
       } catch (e: Exception) {
         _state.update { it.copy(loading = false, error = e.message ?: e.javaClass.simpleName) }
       }

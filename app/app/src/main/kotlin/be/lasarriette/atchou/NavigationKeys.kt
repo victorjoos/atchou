@@ -7,6 +7,10 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object History : NavKey
 
+@Serializable data class PostDetail(val id: Int) : NavKey
+
+@Serializable data class OverlayEdit(val id: Int) : NavKey
+
 @Serializable data class Crop(val uri: String) : NavKey
 
 /** [overlay] is the drawing JSON in panel pixels. [crop] is a normalized "x,y,w,h" box in the image once rotated by [rotate] degrees. */

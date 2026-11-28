@@ -115,3 +115,16 @@ def test_overlay_is_stored_apart_rendered_in_palette_and_editable(client):
     # The panel only contains palette colors, and the frame can tell the drawing changed.
     assert client.patch(f"/posts/{post['id']}", json={"overlay": [{"type": "stroke", "color": "pink", "width": 3, "points": [[1, 1]]}]}).status_code == 422
     assert client.post("/preview", files={"image": ("a.jpg", photo(), "image/jpeg")}, data={"overlay": "nope"}).status_code == 422
+
+
+def test_base_image_has_no_drawing_and_author_label_is_editable(client):
+    stroke = {"type": "stroke", "color": "red", "width": 20, "points": [[100, 100], [700, 100]]}
+    post = client.post("/posts", files={"image": ("a.jpg", photo(), "image/jpeg")},
+                       data={"overlay": json.dumps([stroke]), "author": "Emma"}).json()
+    pixel = lambda url: Image.open(io.BytesIO(client.get(url).content)).convert("RGB")
+    assert pixel(post["image_url"]).getpixel((400, 100)) == (255, 0, 0)
+    assert pixel(post["image_url"] + "?overlay=false").getpixel((400, 100)) != (255, 0, 0)
+
+    before = pixel(post["image_url"] + "?overlay=false")
+    client.patch(f"/posts/{post['id']}", json={"author": "Léo", "show_author": True})
+    assert pixel(post["image_url"] + "?overlay=false") != before  # the label follows the edited name

@@ -19,6 +19,7 @@ class PostUpdate(BaseModel):
     pinned: bool | None = None
     exclude_from_rotation: bool | None = None
     overlay: list | None = None
+    show_author: bool | None = None
 
 
 def _parse_crop(crop: str | None):
@@ -168,9 +169,9 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
         return row_to_dict(get_row(post_id))
 
     @app.get("/posts/{post_id}/image", dependencies=[Depends(require_user)])
-    def get_image(post_id: int):
+    def get_image(post_id: int, overlay: bool = True):
         get_row(post_id)
-        return FileResponse(panels.shown_png(data_dir, conn, post_id), media_type="image/png")
+        return FileResponse(panels.shown_png(data_dir, conn, post_id, overlay), media_type="image/png")
 
     @app.patch("/posts/{post_id}", dependencies=[Depends(require_user)])
     def update_post(post_id: int, body: PostUpdate):
@@ -187,7 +188,7 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
             sets = ", ".join(f"{k} = ?" for k in fields)
             conn.execute(f"UPDATE posts SET {sets} WHERE id = ?", (*fields.values(), post_id))
             conn.commit()
-            if "overlay" in fields:
+            if fields.keys() & {"overlay", "author", "show_author"}:
                 panels.invalidate(data_dir, post_id)
         return row_to_dict(get_row(post_id))
 

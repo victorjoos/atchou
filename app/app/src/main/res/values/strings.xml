@@ -65,7 +65,16 @@
     <string name="history_save">Enregistrer</string>
     <string name="history_post_by">Publication de %1$s</string>
     <string name="history_sent_by">envoyé par %1$s</string>
-    <string name="history_no_author">(sans auteur)</string>
+    <string name="history_drawn_by">dessiné par %1$s</string>
+    <string name="history_pinned">Épinglée</string>
+    <string name="history_excluded">Exclue</string>
+    <string name="history_planned">Prévue le %1$s</string>
+    <string name="history_upcoming">Prochainement</string>
+    <string name="detail_edit_drawing">Modifier le dessin</string>
+    <string name="detail_show_author">Afficher « dessiné par » sur le cadre</string>
+    <string name="detail_pinned">Épinglée (toujours dans la rotation)</string>
+    <string name="detail_excluded">Exclue de la rotation</string>
+    <string name="detail_show_on">Afficher le (optionnel)</string>
     <string name="update_title">Mise à jour disponible</string>
     <string name="update_text">La version %1$s est disponible. Voulez-vous l\'installer ?</string>
     <string name="update_install">Mettre à jour</string>
