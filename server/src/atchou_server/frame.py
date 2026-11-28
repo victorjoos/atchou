@@ -11,7 +11,7 @@ from typing import Callable
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 
-from . import battery as lowbatt, calibration, imaging, panels, scheduler
+from . import battery as lowbatt, calibration, imaging, panels, rotation, scheduler
 from .config import Config
 
 TS = "%Y-%m-%dT%H:%M:%SZ"
@@ -56,14 +56,18 @@ def make_router(
         # Never change the picture at night, unless the current one was deleted.
         if current_exists and not (due and scheduler.in_window(now, cfg)):
             return current
-        pick = scheduler.pick_next(posts, current if current_exists else None, now, cfg, rng)
-        if pick is None:
-            return current if current_exists else None
+        current = current if current_exists else None
+        queue = scheduler.queued(posts, now, cfg)
+        pick_id = queue[0]["id"] if queue else rotation.next_rotation_pick(conn, posts, current, now, cfg, rng)
+        if pick_id is None:
+            return current
         stamp = now.strftime(TS)
-        conn.execute("UPDATE posts SET shown_at = COALESCE(shown_at, ?) WHERE id = ?", (stamp, pick["id"]))
-        conn.execute("UPDATE devices SET current_post_id = ?, advanced_at = ? WHERE id = ?", (pick["id"], stamp, dev["id"]))
-        pick["shown_at"] = pick["shown_at"] or stamp
-        return pick["id"]
+        conn.execute("UPDATE posts SET shown_at = COALESCE(shown_at, ?) WHERE id = ?", (stamp, pick_id))
+        conn.execute("UPDATE devices SET current_post_id = ?, advanced_at = ? WHERE id = ?", (pick_id, stamp, dev["id"]))
+        for p in posts:
+            if p["id"] == pick_id:
+                p["shown_at"] = p["shown_at"] or stamp
+        return pick_id
 
     @router.get("/image")
     def image(

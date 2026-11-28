@@ -41,8 +41,12 @@ and `If-None-Match`. Responses: `200` packed 4-bit buffer (or PNG), `304`, or `2
 
 Scheduling env vars (defaults): `ATCHOU_TIMEZONE` (Europe/Brussels), `ATCHOU_SLOTS` (06:00,15:00),
 `ATCHOU_WINDOW_START`/`ATCHOU_WINDOW_END` (06:00/22:00), `ATCHOU_BUSY_INTERVAL_MIN` (60),
-`ATCHOU_MIN_WAKE_MIN`/`ATCHOU_MAX_WAKE_MIN` (15/1440), `ATCHOU_DECAY_HALF_LIFE_DAYS` (365: rotation weight halves
-every N days of age), `ATCHOU_PIN_BOOST` (3: weight multiplier for pinned posts).
+`ATCHOU_MIN_WAKE_MIN`/`ATCHOU_MAX_WAKE_MIN` (15/1440), `ATCHOU_DECAY_HALF_LIFE_DAYS` (365: the chance for a post to
+be in a new rotation cycle halves every N days of age; pinned posts are always in).
+
+Rotation is deterministic: quiet-day pictures follow random *cycles* that are drawn once and stored (table
+`rotation_state`), so the order can be shown in advance with `GET /schedule?days=7`. A new post is shown at once
+through the day queue and joins the cycles after the current one.
 
 ## Panel color calibration
 

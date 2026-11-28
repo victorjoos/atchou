@@ -15,8 +15,7 @@ window_end = "22:00"
 busy_interval_min = 60
 min_wake_min = 15
 max_wake_min = 1440
-decay_half_life_days = 365  # rotation weight halves every N days of age
-pin_boost = 3
+decay_half_life_days = 365  # chance of being in a new rotation cycle halves every N days of age (pinned: always in)
 
 [frame]
 rotation = 0  # 180 if the frame hangs upside-down

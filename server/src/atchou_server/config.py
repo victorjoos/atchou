@@ -35,10 +35,9 @@ class Config:
     busy_interval_min: int = 60
     min_wake_min: int = 15
     max_wake_min: int = 24 * 60
-    # Rotation weight = pin_boost (if pinned) * 0.5 ** (age_days / decay_half_life_days).
+    # Chance for a post to be in a new rotation cycle = 0.5 ** (age_days / decay_half_life_days); pinned posts always are.
     # 365 keeps even year-old items fairly likely; lower it to favor recent items.
     decay_half_life_days: float = 365.0
-    pin_boost: float = 3.0
     # Turn what is sent to the frame (0 or 180) to match how it hangs; the app previews stay upright.
     frame_rotation: int = 0
 
@@ -78,6 +77,5 @@ class Config:
             min_wake_min=int(pick("ATCHOU_MIN_WAKE_MIN", sched.get("min_wake_min"), d.min_wake_min)),
             max_wake_min=int(pick("ATCHOU_MAX_WAKE_MIN", sched.get("max_wake_min"), d.max_wake_min)),
             decay_half_life_days=float(pick("ATCHOU_DECAY_HALF_LIFE_DAYS", sched.get("decay_half_life_days"), d.decay_half_life_days)),
-            pin_boost=float(pick("ATCHOU_PIN_BOOST", sched.get("pin_boost"), d.pin_boost)),
             frame_rotation=int(pick("ATCHOU_FRAME_ROTATION", raw.get("frame", {}).get("rotation"), d.frame_rotation)),
         )

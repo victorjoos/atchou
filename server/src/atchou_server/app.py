@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, Response
 from PIL import UnidentifiedImageError
 from pydantic import BaseModel
 
-from . import appdist, auth, db, frame, imaging, panels
+from . import schedule as schedule_api, appdist, auth, db, frame, imaging, panels
 from .config import Config
 
 class PostUpdate(BaseModel):
@@ -60,10 +60,10 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
     auth_router, require_user = auth.make_auth(cfg, data_dir, google_verifier or auth.verify_google_token)
     app.include_router(auth_router)
     app.include_router(appdist.make_router(data_dir))
-    app.include_router(frame.make_router(
-        conn, data_dir, cfg,
-        now_fn or (lambda: datetime.now(timezone.utc)), rng or random.Random(),
-    ))
+    now_fn = now_fn or (lambda: datetime.now(timezone.utc))
+    rng = rng or random.Random()
+    app.include_router(frame.make_router(conn, data_dir, cfg, now_fn, rng))
+    app.include_router(schedule_api.make_router(conn, cfg, now_fn, rng, require_user))
 
     def post_dir(post_id: int) -> Path:
         return data_dir / "posts" / str(post_id)

@@ -35,17 +35,6 @@ def test_queue_is_newest_first_and_carries_over():
     assert [p["id"] for p in scheduler.queued(posts, now, CFG)] == [3, 2, 1]
 
 
-def test_rotation_excludes_current_and_excluded_and_decays():
-    now = local(2027, 12, 3, 10)
-    old = post(1, local(2026, 12, 3, 9), shown="x")
-    recent = post(2, local(2027, 12, 2, 9), shown="x")
-    assert scheduler.weight(recent, now, CFG) > scheduler.weight(old, now, CFG) > 0.4  # a year old is still ~50%
-    pool = [old, recent, post(3, local(2027, 1, 1), shown="x", excluded=True)]
-    rng = random.Random(0)
-    picks = {scheduler.rotation_pick(pool, 2, now, CFG, rng)["id"] for _ in range(20)}
-    assert picks == {1}
-
-
 def test_next_wake_quiet_busy_scheduled_and_clamped():
     shown = post(1, local(2026, 12, 1), shown="x")
     assert scheduler.next_wake(local(2026, 12, 3, 7), [shown], CFG) == local(2026, 12, 3, 15)

@@ -1,6 +1,5 @@
 """Pure scheduling logic: day queue, rotation pool and next wake time."""
 
-import random
 from datetime import date, datetime, timedelta, timezone
 
 from .config import Config
@@ -29,24 +28,12 @@ def queued(posts: list[dict], now: datetime, cfg: Config) -> list[dict]:
     return sorted(due, key=lambda p: (effective_day(p, cfg), p["id"]), reverse=True)
 
 
-def weight(post: dict, now: datetime, cfg: Config) -> float:
+def keep_probability(post: dict, now: datetime, cfg: Config) -> float:
+    """Chance for a post to be part of a new rotation cycle; pinned posts are always in."""
+    if post["pinned"]:
+        return 1.0
     age_days = max(0.0, (now.astimezone(cfg.tz).date() - effective_day(post, cfg)).days)
-    w = 0.5 ** (age_days / cfg.decay_half_life_days)
-    return w * cfg.pin_boost if post["pinned"] else w
-
-
-def rotation_pick(posts: list[dict], current_id: int | None, now: datetime, cfg: Config, rng: random.Random) -> dict | None:
-    pool = [p for p in posts if p["shown_at"] and not p["exclude_from_rotation"]]
-    if len(pool) > 1:
-        pool = [p for p in pool if p["id"] != current_id]
-    if not pool:
-        return None
-    return rng.choices(pool, weights=[weight(p, now, cfg) for p in pool])[0]
-
-
-def pick_next(posts: list[dict], current_id: int | None, now: datetime, cfg: Config, rng: random.Random) -> dict | None:
-    q = queued(posts, now, cfg)
-    return q[0] if q else rotation_pick(posts, current_id, now, cfg, rng)
+    return 0.5 ** (age_days / cfg.decay_half_life_days)
 
 
 def _at(day: date, t, cfg: Config) -> datetime:
