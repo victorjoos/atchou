@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import be.lasarriette.atchou.AtchouApp
+import be.lasarriette.atchou.data.HttpException
 import be.lasarriette.atchou.data.PostOptions
 import be.lasarriette.atchou.data.loadForUpload
 import kotlinx.coroutines.Job
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 data class SendState(
   val hasImage: Boolean = false,
@@ -181,6 +183,15 @@ class SendViewModel(app: Application) : AndroidViewModel(app) {
         atchou.api.createPost(img, options())
         atchou.settings.lastAuthor = _state.value.author.trim()
         _state.update { it.copy(sending = false, done = true) }
+      } catch (e: IOException) {
+        if (e is HttpException && e.permanent) {
+          _state.update { it.copy(sending = false, error = getApplication<Application>().getString(R.string.send_error_send, e.message)) }
+        } else {
+          // Offline or server down: keep the post on the phone and let the outbox retry it.
+          atchou.outbox.enqueue(img, options())
+          atchou.settings.lastAuthor = _state.value.author.trim()
+          _state.update { it.copy(sending = false, done = true) }
+        }
       } catch (e: Exception) {
         _state.update { it.copy(sending = false, error = getApplication<Application>().getString(R.string.send_error_send, e.message)) }
       }

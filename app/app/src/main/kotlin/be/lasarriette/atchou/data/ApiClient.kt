@@ -26,6 +26,7 @@ data class Post(
   @SerialName("image_url") val imageUrl: String,
 )
 
+@Serializable
 data class PostOptions(
   val author: String = "",
   val sender: String = "",
@@ -52,6 +53,11 @@ data class LoginResult(val token: String, val email: String = "", val name: Stri
 
 @Serializable
 data class AppRelease(val versionCode: Long, val versionName: String, val sha256: String, val url: String)
+
+/** A non-2xx answer; 4xx errors (other than auth, timeout and rate limit) will fail again if retried. */
+class HttpException(val code: Int) : IOException("HTTP $code") {
+  val permanent get() = code in 400..499 && code !in listOf(401, 408, 429)
+}
 
 class LoginRejectedException : IOException("compte non autorisé")
 
@@ -97,7 +103,7 @@ class ApiClient(
     val response = http.newCall(Request.Builder().url(url("/auth/google")).post(body).build()).execute()
     response.use {
       if (it.code == 403) throw LoginRejectedException()
-      if (!it.isSuccessful) throw IOException("HTTP ${it.code}")
+      if (!it.isSuccessful) throw HttpException(it.code)
       json.decodeFromString<LoginResult>(it.body!!.string())
     }
   }
@@ -107,7 +113,7 @@ class ApiClient(
     if (!response.isSuccessful) {
       val code = response.code
       response.close()
-      throw IOException("HTTP $code")
+      throw HttpException(code)
     }
     return response
   }

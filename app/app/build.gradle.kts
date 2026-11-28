@@ -97,6 +97,7 @@ dependencies {
 
   // Networking and images
   implementation(libs.okhttp)
+  implementation(libs.work.runtime.ktx)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.coil.compose)
   implementation(libs.coil.network.okhttp)

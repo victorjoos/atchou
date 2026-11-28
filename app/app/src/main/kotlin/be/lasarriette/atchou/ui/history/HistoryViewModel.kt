@@ -28,6 +28,8 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
       refresh()
     }
 
+  val pending = atchou.outbox.pending
+
   fun url(path: String) = atchou.api.url(path)
 
   fun authHeader() = atchou.api.authHeader()

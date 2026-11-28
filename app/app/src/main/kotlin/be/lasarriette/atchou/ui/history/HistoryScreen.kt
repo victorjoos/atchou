@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalContext
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,7 +50,10 @@ fun HistoryScreen(onNewPost: () -> Unit, viewModel: HistoryViewModel = appViewMo
   var showSettings by remember { mutableStateOf(false) }
   var toDelete by remember { mutableStateOf<Post?>(null) }
 
-  LaunchedEffect(Unit) { viewModel.refresh() }
+  val pending by viewModel.pending.collectAsStateWithLifecycle()
+
+  // Also refreshes when a queued post has just been uploaded.
+  LaunchedEffect(pending) { viewModel.refresh() }
 
   Scaffold(
     topBar = {
@@ -66,6 +70,13 @@ fun HistoryScreen(onNewPost: () -> Unit, viewModel: HistoryViewModel = appViewMo
       modifier = Modifier.padding(padding).fillMaxSize(),
     ) {
       Column {
+        if (pending > 0) {
+          Text(
+            pluralStringResource(R.plurals.history_pending, pending, pending),
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(16.dp),
+          )
+        }
         state.error?.let {
           Text(stringResource(R.string.history_error, it), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
         }

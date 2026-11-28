@@ -67,6 +67,10 @@ deployment, firmware.
     - Deploy: Ansible role/task to upload the APK + `latest.json`; document the release steps in `deploy/README.md`.
     - Tests: server unit tests for the version endpoint and APK route.
 
+17. ✅ **Offline outbox**: when a send fails because the server is unreachable (or answers 5xx), the post is
+    saved on the phone and WorkManager uploads it once online (exponential backoff); the history shows
+    "N publications en attente". 4xx answers are not retried. Verified on a device.
+
 ## Open decisions
 - Final rotation decay formula and default slot times.
 - Image upload size limit (the app currently downscales to 1600 px; no server cap).

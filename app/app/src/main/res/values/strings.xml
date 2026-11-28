@@ -64,4 +64,8 @@
     <string name="update_downloading">Téléchargement…</string>
     <string name="update_failed">Échec de la mise à jour</string>
     <string name="update_allow">Autorisez l\'installation depuis Atchou, puis réessayez.</string>
+    <plurals name="history_pending">
+        <item quantity="one">%1$d publication en attente de connexion</item>
+        <item quantity="other">%1$d publications en attente de connexion</item>
+    </plurals>
 </resources>

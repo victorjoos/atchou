@@ -2,6 +2,7 @@ package be.lasarriette.atchou
 
 import android.app.Application
 import be.lasarriette.atchou.data.ApiClient
+import be.lasarriette.atchou.data.Outbox
 import be.lasarriette.atchou.data.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 class AtchouApp : Application() {
   lateinit var settings: Settings
   lateinit var api: ApiClient
+  lateinit var outbox: Outbox
 
   private val _loginRequired = MutableStateFlow(false)
   val loginRequired: StateFlow<Boolean> = _loginRequired
@@ -26,6 +28,7 @@ class AtchouApp : Application() {
   override fun onCreate() {
     super.onCreate()
     settings = Settings(this)
+    outbox = Outbox(this)
     api = ApiClient({ settings.serverUrl }, { settings.sessionToken }, ::requireLogin)
   }
 }
