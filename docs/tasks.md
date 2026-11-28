@@ -54,6 +54,19 @@ deployment, firmware.
     to it (server `panel.bin`/`.png` at render time, or the firmware when drawing; keep the app
     previews upright). Make it a setting so the mounting orientation can change.
 
+16. ✅ (not yet tried on a device/VPS; Android update prompt in `ui/update/UpdatePrompt.kt`) **APK distribution + in-app update**:
+    - Server: `GET /api/app/latest` (no auth) returns `{versionCode, versionName, url, sha256}` read from
+      a `latest.json` next to the APK in a data dir (`app_dir`, mounted in docker-compose); `GET /app/atchou.apk`
+      serves the signed release APK. A CLI/script (`publish-apk`) copies the APK in and writes `latest.json`.
+    - Server: public landing page at `https://atchou.lasarriette.be/` (French, simple): download button,
+      current version, install steps (allow unknown sources), via a static HTML route or Caddy `file_server`.
+    - Android: on start, compare `BuildConfig.VERSION_CODE` with `/api/app/latest`; if newer, offer
+      "Mise à jour disponible" and download then install via `PackageInstaller`/`ACTION_VIEW` (needs
+      `REQUEST_INSTALL_PACKAGES`, `FileProvider`); verify sha256. Bump `versionCode` on each release
+      and keep the same signing key (updates fail otherwise).
+    - Deploy: Ansible role/task to upload the APK + `latest.json`; document the release steps in `deploy/README.md`.
+    - Tests: server unit tests for the version endpoint and APK route.
+
 ## Open decisions
 - Final rotation decay formula and default slot times.
 - Image upload size limit (the app currently downscales to 1600 px; no server cap).

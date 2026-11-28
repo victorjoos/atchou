@@ -42,4 +42,5 @@ _Last updated: 2026-11-20_
 ## Dev notes
 - Server: `cd server && ATCHOU_KID_NAMES="Emma,Luca" uv run uvicorn atchou_server.app:create_app --factory --host 0.0.0.0 --port 8000`
 - App build: `cd app && ./gradlew --no-daemon -q assembleDebug`
+- Device check: run `adb devices` twice a few seconds apart; the first call often starts the daemon and shows an empty list (a wireless device only appears on the second). Install and launch with `cd app && ./gradlew :app:assembleDebug && android run --debug --apks=app/build/outputs/apk/debug/app-debug.apk`.
 - Emulator reaches the host server at `http://10.0.2.2:8000` (set it in the history screen; the app defaults to the production URL).

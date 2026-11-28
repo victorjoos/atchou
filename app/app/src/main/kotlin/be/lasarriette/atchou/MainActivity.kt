@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import be.lasarriette.atchou.ui.auth.AuthGate
+import be.lasarriette.atchou.ui.update.UpdatePrompt
 import be.lasarriette.atchou.ui.theme.AtchouTheme
 
 class MainActivity : ComponentActivity() {
@@ -17,7 +18,7 @@ class MainActivity : ComponentActivity() {
 
     enableEdgeToEdge()
     setContent {
-      AtchouTheme { Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { AuthGate { MainNavigation() } } }
+      AtchouTheme { Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { AuthGate { MainNavigation() }; UpdatePrompt() } }
     }
   }
 }

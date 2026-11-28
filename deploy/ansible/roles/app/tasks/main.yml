@@ -10,6 +10,23 @@
     # Matches the uid/gid of the user inside the image.
     - { path: /opt/atchou/data, owner: "10001", group: "10001", mode: "0750" }
 
+- name: Published APK directory (served at /app/atchou.apk, see deploy/README.md)
+  ansible.builtin.file:
+    path: /opt/atchou/data/app
+    state: directory
+    owner: "10001"
+    group: "10001"
+    mode: "0755"
+
+- name: Published APK and latest.json (from deploy/ansible/files/app, made by server/scripts/publish_apk.py)
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/opt/atchou/data/app/{{ item | basename }}"
+    owner: "10001"
+    group: "10001"
+    mode: "0644"
+  loop: "{{ lookup('ansible.builtin.fileglob', playbook_dir + '/files/app/*', wantlist=True) }}"
+
 - name: Server config (copied from deploy/ansible/config.toml)
   ansible.builtin.copy:
     src: config.toml

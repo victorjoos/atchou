@@ -58,6 +58,18 @@ The playbook is idempotent: re-run it to update the image or the config.
 - In the app, set the server URL to `https://atchou.lasarriette.be`.
 - The Google Android client must include the SHA-1 of the release signing key.
 
+## Publishing a new app version
+`https://atchou.lasarriette.be/` is a public download page; the app checks `/api/app/latest` on start and offers the update.
+1. Bump `versionCode` (must increase) and `versionName` in `app/app/build.gradle.kts`.
+2. Build the signed release (`ATCHOU_KEYSTORE*` variables) with the **same key every time**, otherwise Android refuses the update:
+   `cd app && ./gradlew :app:assembleRelease`
+3. Prepare and deploy:
+   ```sh
+   cd server && uv run python scripts/publish_apk.py ../app/app/build/outputs/apk/release/app-release.apk --version-code 2 --version-name 1.1
+   cd ../deploy/ansible && ansible-playbook site.yml -e @vars.yml --tags app
+   ```
+   (the APK is stored in `/opt/atchou/data/app`, no container restart needed).
+
 ## Backups and restore
 Systemd timer `atchou-backup.timer` (03:30): consistent SQLite snapshot + `posts/`, retention 14 daily / 8 weekly / 12 monthly.
 ```sh

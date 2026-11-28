@@ -50,6 +50,9 @@ data class AuthConfig(
 @Serializable
 data class LoginResult(val token: String, val email: String = "", val name: String = "")
 
+@Serializable
+data class AppRelease(val versionCode: Long, val versionName: String, val sha256: String, val url: String)
+
 class LoginRejectedException : IOException("compte non autorisé")
 
 class ApiClient(
@@ -72,6 +75,21 @@ class ApiClient(
 
   suspend fun authConfig(): AuthConfig = withContext(Dispatchers.IO) {
     execute(Request.Builder().url(url("/auth/config")).build()).use { json.decodeFromString(it.body!!.string()) }
+  }
+
+  /** Latest published APK, or null when the server has none. */
+  suspend fun latestApp(): AppRelease? = withContext(Dispatchers.IO) {
+    http.newCall(Request.Builder().url(url("/api/app/latest")).build()).execute().use {
+      if (it.code == 404) null
+      else if (!it.isSuccessful) throw IOException("HTTP ${it.code}")
+      else json.decodeFromString<AppRelease>(it.body!!.string())
+    }
+  }
+
+  suspend fun download(path: String, target: java.io.File) = withContext(Dispatchers.IO) {
+    execute(Request.Builder().url(url(path)).build()).use { r ->
+      target.outputStream().use { r.body!!.byteStream().copyTo(it) }
+    }
   }
 
   suspend fun loginGoogle(idToken: String): LoginResult = withContext(Dispatchers.IO) {

@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, Response
 from PIL import UnidentifiedImageError
 from pydantic import BaseModel
 
-from . import auth, db, frame, imaging, panels
+from . import appdist, auth, db, frame, imaging, panels
 from .config import Config
 
 class PostUpdate(BaseModel):
@@ -59,6 +59,7 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
     app = FastAPI(title="Atchou")
     auth_router, require_user = auth.make_auth(cfg, data_dir, google_verifier or auth.verify_google_token)
     app.include_router(auth_router)
+    app.include_router(appdist.make_router(data_dir))
     app.include_router(frame.make_router(
         conn, data_dir, cfg,
         now_fn or (lambda: datetime.now(timezone.utc)), rng or random.Random(),
