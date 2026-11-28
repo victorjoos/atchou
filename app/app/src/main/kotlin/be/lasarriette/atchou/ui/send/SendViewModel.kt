@@ -30,6 +30,7 @@ data class SendState(
   val brightness: Float = 1f,
   val contrast: Float = 1f,
   val zoom: Float = 1f,
+  val hasOverlay: Boolean = false,
   val showOn: String? = null,
   val pinned: Boolean = false,
   val excludeFromRotation: Boolean = false,
@@ -44,6 +45,7 @@ class SendViewModel(app: Application) : AndroidViewModel(app) {
   val state: StateFlow<SendState> = _state
 
   private var isDrawing = false
+  private var overlay = "[]"
   private var image: ByteArray? = null
   private var previewJob: Job? = null
   private var imageWidth = 1
@@ -57,7 +59,9 @@ class SendViewModel(app: Application) : AndroidViewModel(app) {
     }
   }
 
-  fun onPicked(uri: Uri, drawing: Boolean = false, rotate: Int = 0, crop: String? = null) {
+  fun onPicked(uri: Uri, drawing: Boolean = false, rotate: Int = 0, crop: String? = null, overlay: String = "[]") {
+    this.overlay = overlay
+    _state.update { it.copy(hasOverlay = overlay != "[]") }
     // Drawings use the exact palette: dithering would add noise to flat colors.
     isDrawing = drawing
     if (drawing) _state.update { it.copy(mode = "drawing") }
@@ -153,7 +157,7 @@ class SendViewModel(app: Application) : AndroidViewModel(app) {
     return PostOptions(
       author = s.author.trim(), showAuthor = s.showAuthor, mode = s.mode, sender = atchou.settings.senderName,
       rotate = s.rotate, brightness = s.brightness, contrast = s.contrast,
-      crop = "$x,$y,$cw,$ch",
+      crop = "$x,$y,$cw,$ch", overlay = overlay,
       showOn = s.showOn, pinned = s.pinned, excludeFromRotation = s.excludeFromRotation,
     )
   }

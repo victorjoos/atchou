@@ -9,5 +9,5 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class Crop(val uri: String) : NavKey
 
-/** [crop] is a normalized "x,y,w,h" box in the image once rotated by [rotate] degrees. */
-@Serializable data class Send(val uri: String, val drawing: Boolean = false, val rotate: Int = 0, val crop: String? = null) : NavKey
+/** [overlay] is the drawing JSON in panel pixels. [crop] is a normalized "x,y,w,h" box in the image once rotated by [rotate] degrees. */
+@Serializable data class Send(val uri: String, val drawing: Boolean = false, val rotate: Int = 0, val crop: String? = null, val overlay: String = "[]") : NavKey

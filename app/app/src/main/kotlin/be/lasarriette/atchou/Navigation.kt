@@ -36,7 +36,7 @@ fun MainNavigation() {
           CropScreen(
             uri = key.uri,
             onBack = { backStack.removeLastOrNull() },
-            onNext = { rotate, crop -> backStack.add(Send(key.uri, false, rotate, crop)) },
+            onNext = { rotate, crop, overlay -> backStack.add(Send(key.uri, false, rotate, crop, overlay)) },
           )
         }
         entry<Send> { key ->
@@ -45,6 +45,7 @@ fun MainNavigation() {
             drawing = key.drawing,
             rotate = key.rotate,
             crop = key.crop,
+            overlay = key.overlay,
             onBack = { backStack.removeLastOrNull() },
             onDone = {
               // Back to the camera (dropping the crop and send screens), then show the history above it.

@@ -52,12 +52,12 @@ import be.lasarriette.atchou.ui.appViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SendScreen(uri: String, drawing: Boolean, rotate: Int, crop: String?, onBack: () -> Unit, onDone: () -> Unit, viewModel: SendViewModel = appViewModel { SendViewModel(it) }) {
+fun SendScreen(uri: String, drawing: Boolean, rotate: Int, crop: String?, overlay: String, onBack: () -> Unit, onDone: () -> Unit, viewModel: SendViewModel = appViewModel { SendViewModel(it) }) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   var boxSize by remember { mutableStateOf(IntSize.Zero) }
   var pickingDate by remember { mutableStateOf(false) }
 
-  LaunchedEffect(uri) { viewModel.onPicked(uri.toUri(), drawing, rotate, crop) }
+  LaunchedEffect(uri) { viewModel.onPicked(uri.toUri(), drawing, rotate, crop, overlay) }
   LaunchedEffect(state.done) { if (state.done) onDone() }
 
   Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.send_title)) }) }) { padding ->
@@ -70,7 +70,7 @@ fun SendScreen(uri: String, drawing: Boolean, rotate: Int, crop: String?, onBack
           .onSizeChanged { boxSize = it }
           .pointerInput(Unit) {
             detectTransformGestures { _, pan, zoom, _ ->
-              if (boxSize.width > 0) viewModel.transform(pan.x / boxSize.width, pan.y / boxSize.height, zoom)
+              if (boxSize.width > 0 && !state.hasOverlay) viewModel.transform(pan.x / boxSize.width, pan.y / boxSize.height, zoom)
             }
           },
         contentAlignment = Alignment.Center,
@@ -83,10 +83,10 @@ fun SendScreen(uri: String, drawing: Boolean, rotate: Int, crop: String?, onBack
         }
         if (state.previewLoading || (!state.hasImage && state.error == null)) CircularProgressIndicator()
       }
-      Text(stringResource(R.string.send_crop_hint), style = MaterialTheme.typography.bodySmall)
+      Text(stringResource(if (state.hasOverlay) R.string.send_draw_locked else R.string.send_crop_hint), style = MaterialTheme.typography.bodySmall)
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = onBack) { Text(stringResource(R.string.send_retake)) }
-        OutlinedButton(onClick = viewModel::rotate) { Text(stringResource(R.string.send_rotate)) }
+        OutlinedButton(onClick = viewModel::rotate, enabled = !state.hasOverlay) { Text(stringResource(R.string.send_rotate)) }
       }
       Text(stringResource(R.string.send_brightness))
       Slider(value = state.brightness, onValueChange = viewModel::setBrightness, valueRange = 0.5f..1.5f)

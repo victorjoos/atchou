@@ -40,6 +40,8 @@ data class PostOptions(
   val contrast: Float = 1f,
   /** Normalized "x,y,w,h" in the rotated image, or null for the automatic centered crop. */
   val crop: String? = null,
+  /** Drawing JSON (see [Overlay]) in panel pixels, drawn by the server on top of the picture. */
+  val overlay: String = "[]",
 )
 
 @Serializable
@@ -127,6 +129,7 @@ class ApiClient(
       .addFormDataPart("rotate", o.rotate.toString())
       .addFormDataPart("brightness", o.brightness.toString())
       .addFormDataPart("contrast", o.contrast.toString())
+      .addFormDataPart("overlay", o.overlay)
     o.crop?.let { b.addFormDataPart("crop", it) }
     if (withPostFields) {
       b.addFormDataPart("sender", o.sender)
