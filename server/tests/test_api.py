@@ -1,4 +1,5 @@
 import io
+import json
 
 import pytest
 from fastapi.testclient import TestClient
@@ -94,3 +95,23 @@ def test_calibration_measure_reads_chart_photo():
         assert False, "an upside-down chart must be rejected"
     except ValueError:
         pass
+
+
+def test_overlay_is_stored_apart_rendered_in_palette_and_editable(client):
+    stroke = {"type": "stroke", "color": "red", "width": 20, "points": [[100, 100], [700, 100]]}
+    r = client.post("/posts", files={"image": ("a.jpg", photo(), "image/jpeg")}, data={"overlay": json.dumps([stroke])})
+    post = r.json()
+    assert post["overlay"] == [stroke] and "overlay" not in post["params"]
+    shown = Image.open(io.BytesIO(client.get(post["image_url"]).content)).convert("RGB")
+    assert shown.getpixel((400, 100)) == (255, 0, 0)
+
+    sticker = {"type": "sticker", "color": "blue", "shape": "heart", "x": 400, "y": 300, "size": 120}
+    text = {"type": "text", "color": "green", "text": "Coucou", "x": 50, "y": 400, "size": 40}
+    client.patch(f"/posts/{post['id']}", json={"overlay": [sticker, text]})
+    assert client.get(f"/posts/{post['id']}").json()["overlay"] == [sticker, text]
+    shown = Image.open(io.BytesIO(client.get(post["image_url"]).content)).convert("RGB")
+    assert shown.getpixel((400, 100)) != (255, 0, 0) and shown.getpixel((400, 300)) == (0, 0, 255)
+
+    # The panel only contains palette colors, and the frame can tell the drawing changed.
+    assert client.patch(f"/posts/{post['id']}", json={"overlay": [{"type": "stroke", "color": "pink", "width": 3, "points": [[1, 1]]}]}).status_code == 422
+    assert client.post("/preview", files={"image": ("a.jpg", photo(), "image/jpeg")}, data={"overlay": "nope"}).status_code == 422

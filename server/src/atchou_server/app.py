@@ -18,6 +18,7 @@ class PostUpdate(BaseModel):
     show_on: str | None = None
     pinned: bool | None = None
     exclude_from_rotation: bool | None = None
+    overlay: list | None = None
 
 
 def _parse_crop(crop: str | None):
@@ -41,6 +42,13 @@ def _build_params(crop, rotate, brightness, contrast, author, show_author, mode)
         crop=_parse_crop(crop), rotate=rotate, brightness=brightness, contrast=contrast,
         author=author, show_author=show_author, mode=mode,
     )
+
+
+def _overlay(raw) -> list[dict]:
+    try:
+        return imaging.parse_overlay(raw)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
 
 
 def _load(upload_bytes: bytes):
@@ -73,6 +81,7 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
         for k in ("pinned", "exclude_from_rotation", "show_author"):
             d[k] = bool(d[k])
         d["params"] = json.loads(d["params"])
+        d["overlay"] = json.loads(d["overlay"])
         d["image_url"] = f"/posts/{d['id']}/image"
         return d
 
@@ -92,8 +101,10 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
         author: str | None = Form(None),
         show_author: bool = Form(False),
         mode: str = Form("dither"),
+        overlay: str = Form("[]"),
     ):
         params = _build_params(crop, rotate, brightness, contrast, author, show_author, mode)
+        params.overlay = _overlay(overlay)
         shown = imaging.show(imaging.adjust(_load(await image.read()), params), params)
         return Response(imaging.to_png(shown), media_type="image/png")
 
@@ -111,11 +122,14 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
         contrast: float = Form(1.0),
         show_author: bool = Form(False),
         mode: str = Form("dither"),
+        overlay: str = Form("[]"),
         user=Depends(require_user),
     ):
-        # The sender is the signed-in account (history metadata); `author` is the child who made it.
+        # The sender is the signed-in account's first name; `author` is the child who made it ("drawn by").
         if user:
             sender = user["name"]
+        sender = sender.split()[0] if sender.split() else ""
+        strokes = _overlay(overlay)
         if show_on:
             try:
                 date.fromisoformat(show_on)
@@ -126,10 +140,10 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
         imaging.adjust(_load(original), params)  # reject unusable images before saving anything
 
         cur = conn.execute(
-            "INSERT INTO posts (author, sender, show_on, pinned, exclude_from_rotation, show_author, params)"
-            " VALUES (?,?,?,?,?,?,?)",
+            "INSERT INTO posts (author, sender, show_on, pinned, exclude_from_rotation, show_author, params, overlay)"
+            " VALUES (?,?,?,?,?,?,?,?)",
             (author.strip(), sender, show_on or None, pinned, exclude_from_rotation, show_author,
-             json.dumps(asdict(params))),
+             json.dumps({k: v for k, v in asdict(params).items() if k != "overlay"}), json.dumps(strokes)),
         )
         post_id = cur.lastrowid
         if author.strip():
@@ -162,6 +176,8 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
     def update_post(post_id: int, body: PostUpdate):
         get_row(post_id)
         fields = body.model_dump(exclude_unset=True)
+        if "overlay" in fields:
+            fields["overlay"] = json.dumps(_overlay(fields["overlay"]))
         if "show_on" in fields and fields["show_on"]:
             try:
                 date.fromisoformat(fields["show_on"])
@@ -171,6 +187,8 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
             sets = ", ".join(f"{k} = ?" for k in fields)
             conn.execute(f"UPDATE posts SET {sets} WHERE id = ?", (*fields.values(), post_id))
             conn.commit()
+            if "overlay" in fields:
+                panels.invalidate(data_dir, post_id)
         return row_to_dict(get_row(post_id))
 
     @app.delete("/posts/{post_id}", status_code=204, dependencies=[Depends(require_user)])

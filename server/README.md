@@ -20,7 +20,11 @@ Auth is enforced only when `google_client_id` is set; without it everything is o
 with Google, sends the ID token to `POST /auth/google`, and gets back our own signed session token
 (`session_days`, default 30; secret in `<data dir>/session_secret`) that it sends as `Authorization: Bearer`.
 Only emails in `allowed_emails` are admitted; removing one locks that account out immediately. The post's `sender`
-is the signed-in account's name; `author` is the child who made the picture. `/frame/*` uses device tokens only.
+is the signed-in account's first name; `author` is the optional "drawn by" name (a child using a parent's phone).
+A post's `overlay` (`POST /posts`, `POST /preview`, `PATCH /posts/{id}`) is a JSON list of drawings in panel pixels
+(800x480) kept apart from the photo so it can be re-edited: `{"type":"stroke","color","width","points":[[x,y]..]}`,
+`{"type":"text","color","text","x","y","size"}` and `{"type":"sticker","color","shape":"heart|star|circle|square|triangle","x","y","size"}`;
+colors are the palette names (black, white, yellow, red, blue, green). `/frame/*` uses device tokens only.
 
 Creating the Google client ID (Google Cloud Console, one project):
 1. APIs & Services > OAuth consent screen: type External, add the family emails as test users.

@@ -41,6 +41,12 @@ def connect(path: Path) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
     columns = {r["name"] for r in conn.execute("PRAGMA table_info(posts)")}
+    if "overlay" not in columns:
+        conn.execute("ALTER TABLE posts ADD COLUMN overlay TEXT NOT NULL DEFAULT '[]'")
+        # The sender is now the first name only.
+        for r in conn.execute("SELECT id, sender FROM posts WHERE sender LIKE '% %'").fetchall():
+            conn.execute("UPDATE posts SET sender = ? WHERE id = ?", (r["sender"].split()[0], r["id"]))
+        conn.commit()
     if "shown_at" not in columns:
         conn.execute("ALTER TABLE posts ADD COLUMN shown_at TEXT")
         conn.commit()
