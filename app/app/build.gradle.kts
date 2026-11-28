@@ -15,8 +15,20 @@ android {
     versionName = "1.0"
   }
 
+  signingConfigs {
+    System.getenv("ATCHOU_KEYSTORE")?.let { path ->
+      create("release") {
+        storeFile = file(path)
+        storePassword = System.getenv("ATCHOU_KEYSTORE_PASSWORD")
+        keyAlias = System.getenv("ATCHOU_KEY_ALIAS")
+        keyPassword = System.getenv("ATCHOU_KEY_PASSWORD")
+      }
+    }
+  }
+
   buildTypes {
     release {
+      signingConfigs.findByName("release")?.let { signingConfig = it }
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
