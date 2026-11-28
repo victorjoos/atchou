@@ -10,7 +10,35 @@ permissions:
   contents: read
 
 jobs:
+  # A release build is only made when the push changes versionCode (or when started manually).
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.version.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          file=app/app/build.gradle.kts
+          current=$(grep -oP 'versionCode = \K\d+' "$file")
+          previous=""
+          if [ "${{ github.event_name }}" = push ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            previous=$(git show "$BEFORE:$file" | grep -oP 'versionCode = \K\d+' || true)
+          fi
+          if [ "${{ github.event_name }}" = workflow_dispatch ] || [ "$current" != "$previous" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "versionCode unchanged ($current): skipping the release build"
+          fi
+
   apk:
+    needs: check
+    if: needs.check.outputs.build == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
