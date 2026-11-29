@@ -34,9 +34,11 @@ def make_router(conn: sqlite3.Connection, cfg: Config, now_fn: Callable[[], date
         now = now_fn().astimezone(timezone.utc).replace(microsecond=0)
         out = []
         for r in conn.execute("SELECT name, last_seen, battery_pct, expected_wake FROM devices ORDER BY id"):
-            overdue = r["expected_wake"] is not None and now > scheduler.parse_utc(r["expected_wake"]) + timedelta(minutes=OVERDUE_GRACE_MIN)
+            # Frames seen before the wake time was recorded are expected back within the longest sleep.
+            due = r["expected_wake"] or (r["last_seen"] and (scheduler.parse_utc(r["last_seen"]) + timedelta(minutes=cfg.max_wake_min)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+            overdue = due is not None and now > scheduler.parse_utc(due) + timedelta(minutes=OVERDUE_GRACE_MIN)
             out.append({"name": r["name"], "last_seen": r["last_seen"], "battery_pct": r["battery_pct"],
-                        "expected_wake": r["expected_wake"], "online": r["last_seen"] is not None and not overdue})
+                        "expected_wake": due, "online": r["last_seen"] is not None and not overdue})
         return out
 
     return router

@@ -111,6 +111,12 @@ def test_frame_status_reports_overdue(tmp_path):
     clock["now"] += timedelta(days=2)
     assert client.get("/frame-status").json()[0]["online"] is False
 
+    # A frame last seen before wake times were recorded falls back to the longest sleep.
+    conn = db.connect(tmp_path / "atchou.sqlite")
+    conn.execute("UPDATE devices SET expected_wake = NULL, last_seen = ?", ((clock["now"] - timedelta(hours=26)).strftime("%Y-%m-%dT%H:%M:%SZ"),))
+    conn.commit()
+    assert client.get("/frame-status").json()[0]["online"] is False
+
 
 def test_low_battery_badge_and_charge_screen(tmp_path):
     client, clock = make_client(tmp_path)
