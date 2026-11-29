@@ -44,8 +44,11 @@ A family app to send drawings, photos and text to a 7" Waveshare PhotoPainter
    accepts battery reports, and returns `next_wake_at`.
 5. **Adaptive wake-up**: the server tells the frame when to wake next.
    - Quiet day: next regular rotation slot (e.g. 08:00 / 18:00).
-   - Busy day (queued, not yet shown items): ~1 hour.
-   - Scheduled item: exactly when its day starts.
+   - Undated posts follow the default slots, one per slot, in posting order
+     (the ~1 hour busy interval only applies to overdue leftovers).
+   - Post with a day only (`show_on=AAAA-MM-JJ`): that day's posts are spread
+     at equal intervals across the display window.
+   - Post with an exact time (`show_on=AAAA-MM-JJTHH:MM`): shown at that time.
    - Clamped to min ~15 min / max ~24 h; frame falls back to a default
      (~6 h) if the request fails. Absolute server time is used so clock drift
      doesn't accumulate. Low battery can lengthen intervals.

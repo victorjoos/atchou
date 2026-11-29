@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, Response
 from PIL import UnidentifiedImageError
 from pydantic import BaseModel
 
-from . import schedule as schedule_api, appdist, auth, db, frame, imaging, panels
+from . import scheduler, schedule as schedule_api, appdist, auth, db, frame, imaging, panels
 from .config import Config
 
 class PostUpdate(BaseModel):
@@ -132,10 +132,8 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
         sender = sender.split()[0] if sender.split() else ""
         strokes = _overlay(overlay)
         if show_on:
-            try:
-                date.fromisoformat(show_on)
-            except ValueError:
-                raise HTTPException(422, "show_on doit être au format AAAA-MM-JJ")
+            if not scheduler.valid_show_on(show_on):
+                raise HTTPException(422, "show_on doit être au format AAAA-MM-JJ ou AAAA-MM-JJTHH:MM")
         params = _build_params(crop, rotate, brightness, contrast, author, show_author, mode)
         original = await image.read()
         imaging.adjust(_load(original), params)  # reject unusable images before saving anything
@@ -180,10 +178,8 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
         if "overlay" in fields:
             fields["overlay"] = json.dumps(_overlay(fields["overlay"]))
         if "show_on" in fields and fields["show_on"]:
-            try:
-                date.fromisoformat(fields["show_on"])
-            except ValueError:
-                raise HTTPException(422, "show_on doit être au format AAAA-MM-JJ")
+            if not scheduler.valid_show_on(fields["show_on"]):
+                raise HTTPException(422, "show_on doit être au format AAAA-MM-JJ ou AAAA-MM-JJTHH:MM")
         if fields:
             sets = ", ".join(f"{k} = ?" for k in fields)
             conn.execute(f"UPDATE posts SET {sets} WHERE id = ?", (*fields.values(), post_id))

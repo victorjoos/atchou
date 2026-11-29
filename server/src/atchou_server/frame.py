@@ -53,11 +53,12 @@ def make_router(
         current_exists = any(p["id"] == current for p in posts)
         advanced_at = scheduler.parse_utc(dev["advanced_at"]) if dev["advanced_at"] else None
         due = advanced_at is None or now >= advanced_at + timedelta(minutes=cfg.min_wake_min)
-        # Never change the picture at night, unless the current one was deleted.
-        if current_exists and not (due and scheduler.in_window(now, cfg)):
+        queue = scheduler.queued(posts, now, cfg)
+        # Never change the picture at night, unless the current one was deleted or a post has an exact time.
+        night_ok = scheduler.in_window(now, cfg) or (queue and scheduler.has_exact_time(queue[0]))
+        if current_exists and not (due and night_ok):
             return current
         current = current if current_exists else None
-        queue = scheduler.queued(posts, now, cfg)
         pick_id = queue[0]["id"] if queue else rotation.next_rotation_pick(conn, posts, current, now, cfg, rng)
         if pick_id is None:
             return current

@@ -7,12 +7,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
@@ -29,7 +32,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-/** The fields shared by the new-post screen and the edit screen. [showOn] is an ISO date, null for "next free slot". */
+/** The fields shared by the new-post screen and the edit screen. [showOn] is an ISO date, optionally followed by `THH:MM`; null follows the default schedule. */
 @Composable
 fun PostFields(
   author: String,
@@ -45,6 +48,9 @@ fun PostFields(
   onShowOn: (String?) -> Unit,
 ) {
   var pickingDate by remember { mutableStateOf(false) }
+  var pickingTime by remember { mutableStateOf(false) }
+  val day = showOn?.take(10)
+  val time = showOn?.substringAfter('T', "")?.takeIf { it.isNotEmpty() }
 
   OutlinedTextField(
     value = author,
@@ -63,13 +69,26 @@ fun PostFields(
   SwitchRow(stringResource(R.string.send_exclude), excluded, onExcluded)
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     Text(stringResource(R.string.send_show_on), modifier = Modifier.weight(1f))
-    OutlinedButton(onClick = { pickingDate = true }) { Text(showOn ?: stringResource(R.string.send_show_on_today)) }
+    OutlinedButton(onClick = { pickingDate = true }) { Text(day ?: stringResource(R.string.send_show_on_today)) }
     if (showOn != null) TextButton(onClick = { onShowOn(null) }) { Text(stringResource(R.string.send_show_on_clear)) }
   }
+  if (day != null) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Text(stringResource(R.string.send_show_at), modifier = Modifier.weight(1f))
+      OutlinedButton(onClick = { pickingTime = true }) { Text(time ?: stringResource(R.string.send_show_at_split)) }
+      if (time != null) TextButton(onClick = { onShowOn(day) }) { Text(stringResource(R.string.send_show_on_clear)) }
+    }
+  }
+  if (pickingTime) {
+    TimeDialog(time) { picked ->
+      pickingTime = false
+      if (picked != null) onShowOn("${day}T$picked")
+    }
+  }
   if (pickingDate) {
-    DateDialog(showOn) { picked ->
+    DateDialog(day) { picked ->
       pickingDate = false
-      if (picked != null) onShowOn(picked)
+      if (picked != null) onShowOn(if (time != null) "${picked}T$time" else picked)
     }
   }
 }
@@ -96,4 +115,19 @@ private fun DateDialog(current: String?, onPicked: (String?) -> Unit) {
     },
     dismissButton = { TextButton(onClick = { onPicked(null) }) { Text(stringResource(android.R.string.cancel)) } },
   ) { DatePicker(state = pickerState) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeDialog(current: String?, onPicked: (String?) -> Unit) {
+  val parts = current?.split(":")
+  val state = rememberTimePickerState(parts?.getOrNull(0)?.toIntOrNull() ?: 12, parts?.getOrNull(1)?.toIntOrNull() ?: 0, true)
+  AlertDialog(
+    onDismissRequest = { onPicked(null) },
+    text = { TimePicker(state = state) },
+    confirmButton = {
+      TextButton(onClick = { onPicked("%02d:%02d".format(state.hour, state.minute)) }) { Text(stringResource(android.R.string.ok)) }
+    },
+    dismissButton = { TextButton(onClick = { onPicked(null) }) { Text(stringResource(android.R.string.cancel)) } },
+  )
 }

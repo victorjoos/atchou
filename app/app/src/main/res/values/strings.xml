@@ -34,7 +34,9 @@
     <string name="send_pinned">Épingler (garder longtemps)</string>
     <string name="send_exclude">Exclure de la rotation</string>
     <string name="send_show_on">Afficher le</string>
-    <string name="send_show_on_today">Aujourd’hui</string>
+    <string name="send_show_on_today">Selon le planning</string>
+    <string name="send_show_at">À</string>
+    <string name="send_show_at_split">Répartie sur la journée</string>
     <string name="send_show_on_clear">Effacer</string>
     <string name="send_sending">Envoi…</string>
     <string name="send_submit">Envoyer au cadre</string>

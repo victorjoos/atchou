@@ -32,7 +32,17 @@ def test_queue_is_oldest_first_and_carries_over():
         post(4, local(2026, 12, 1, 9), shown="x"),
         post(5, local(2026, 12, 3, 9), show_on="2026-12-10"),
     ]
-    assert [p["id"] for p in scheduler.queued(posts, now, CFG)] == [1, 2, 3]
+    # Undated posts follow the default slots (06:00, 15:00), one per slot, in posting order.
+    assert [p["id"] for p in scheduler.queued(posts, now, CFG)] == [1]
+    assert [p["id"] for p in scheduler.queued(posts, local(2026, 12, 3, 15), CFG)] == [1, 2]
+    assert [p["id"] for p in scheduler.queued(posts, local(2026, 12, 4, 6), CFG)] == [1, 2, 3]
+
+
+def test_day_is_split_equally_and_exact_time_is_used():
+    day = [post(i, local(2026, 12, 3, 9), show_on="2026-12-05") for i in (1, 2)]
+    when = scheduler.planned(day + [post(3, local(2026, 12, 3, 9), show_on="2026-12-05T18:30")], CFG)
+    assert when[1] == local(2026, 12, 5, 10) and when[2] == local(2026, 12, 5, 18)
+    assert when[3] == local(2026, 12, 5, 18, 30)
 
 
 def test_next_wake_quiet_busy_scheduled_and_clamped():
@@ -40,7 +50,7 @@ def test_next_wake_quiet_busy_scheduled_and_clamped():
     assert scheduler.next_wake(local(2026, 12, 3, 7), [shown], CFG) == local(2026, 12, 3, 15)
     assert scheduler.next_wake(local(2026, 12, 3, 16), [shown], CFG) == local(2026, 12, 4, 6)
     busy = [shown, post(2, local(2026, 12, 3, 9))]
-    assert scheduler.next_wake(local(2026, 12, 3, 10), busy, CFG) == local(2026, 12, 3, 11)
+    assert scheduler.next_wake(local(2026, 12, 3, 10), busy, CFG) == local(2026, 12, 3, 15)
     assert scheduler.next_wake(local(2026, 12, 3, 21, 30), busy, CFG) == local(2026, 12, 4, 6)
     future = [shown, post(3, local(2026, 12, 3, 9), show_on="2026-12-04")]
     assert scheduler.next_wake(local(2026, 12, 3, 7), future, CFG) == local(2026, 12, 3, 15)
