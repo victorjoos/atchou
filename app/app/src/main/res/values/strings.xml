@@ -70,6 +70,10 @@
     <string name="history_excluded">Exclue</string>
     <string name="history_planned">Prévue le %1$s</string>
     <string name="frame_last_seen">connecté %1$s</string>
+    <string name="frame_ago_now">à l’instant</string>
+    <string name="frame_ago_min">il y a %1$d min</string>
+    <string name="frame_ago_h">il y a %1$d h</string>
+    <string name="frame_ago_d">il y a %1$d j</string>
     <string name="frame_never_seen">jamais connecté</string>
     <string name="frame_battery">batterie %1$d %%</string>
     <string name="history_upcoming">Prochainement</string>

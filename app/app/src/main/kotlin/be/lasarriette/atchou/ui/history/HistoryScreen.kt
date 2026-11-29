@@ -7,7 +7,6 @@ import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -157,8 +156,14 @@ private fun localTime(iso: String): ZonedDateTime? =
 @Composable
 private fun FrameTicker(frame: FrameStatus) {
   val seen = frame.lastSeen?.let { localTime(it) }
-  val ago = seen?.let {
-    DateUtils.getRelativeTimeSpanString(it.toInstant().toEpochMilli(), System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+  val minutes = seen?.let { ((System.currentTimeMillis() - it.toInstant().toEpochMilli()) / 60_000).coerceAtLeast(0) }
+  val ago = minutes?.let {
+    when {
+      it < 1 -> stringResource(R.string.frame_ago_now)
+      it < 60 -> stringResource(R.string.frame_ago_min, it.toInt())
+      it < 24 * 60 -> stringResource(R.string.frame_ago_h, (it / 60).toInt())
+      else -> stringResource(R.string.frame_ago_d, (it / (24 * 60)).toInt())
+    }
   }
   Row(
     modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 16.dp, vertical = 8.dp),
