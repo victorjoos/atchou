@@ -195,8 +195,8 @@ private fun CameraContent(onImage: (String, Boolean) -> Unit, onGallery: () -> U
     }
   }
   val flip = @Composable { iconButton({ useBack = !useBack }, R.drawable.ic_flip_camera, R.string.camera_flip) }
-  val gallery = @Composable { iconButton(onGallery, R.drawable.ic_photo_library, R.string.camera_gallery) }
-  val history = @Composable { iconButton(onHistory, R.drawable.ic_history, R.string.camera_history) }
+  val gallery = @Composable { TextButton(onClick = onGallery) { Text(stringResource(R.string.camera_gallery), color = Color.White) } }
+  val history = @Composable { TextButton(onClick = onHistory) { Text(stringResource(R.string.camera_history), color = Color.White) } }
   val shutter = @Composable {
     Box(
       modifier = Modifier
