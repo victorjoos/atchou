@@ -8,11 +8,16 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 
 APK_NAME = "atchou.apk"
+STATIC = Path(__file__).parent / "static"
+ICONS = {"favicon.svg": "image/svg+xml", "favicon.ico": "image/x-icon", "apple-touch-icon.png": "image/png"}
 
 PAGE = """<!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Atchou</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
 body{{font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem;line-height:1.5;color:#222}}
 a.btn{{display:inline-block;background:#2e7d32;color:#fff;padding:.9rem 1.4rem;border-radius:.5rem;text-decoration:none;font-size:1.1rem}}
@@ -62,6 +67,14 @@ def make_router(data_dir: Path) -> APIRouter:
             app_dir / APK_NAME,
             media_type="application/vnd.android.package-archive",
             filename=APK_NAME,
+        )
+
+    for icon_name, icon_type in ICONS.items():
+        router.add_api_route(
+            f"/{icon_name}",
+            lambda icon_name=icon_name, icon_type=icon_type: FileResponse(STATIC / icon_name, media_type=icon_type),
+            methods=["GET"],
+            include_in_schema=False,
         )
 
     @router.get("/", response_class=HTMLResponse)

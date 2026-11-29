@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 33 450 450" width="512" height="512">
+  <defs>
+    <!-- Unclipped Soft Drop Shadow Filter -->
+    <filter id="softShadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="15" />
+      <feOffset dx="0" dy="15" result="offsetblur" />
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.50" />
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <!-- Clip Path Matching the Asymmetric Starburst Silhouette -->
+    <clipPath id="atchouBurstClip">
+      <path d="M 232 96 L 268 158 L 366 84 L 336 178 L 456 168 L 368 238 L 434 294 L 354 316 L 386 382 L 306 356 L 274 422 L 234 366 L 114 432 L 154 344 L 74 334 L 146 276 L 92 214 L 176 202 L 148 134 L 214 156 Z" />
+    </clipPath>
+
+    <!-- Spectra E-Ink Mesh Node 1: Upper-Left Coral Red -->
+    <radialGradient id="meshRed" cx="24%" cy="28%" r="58%">
+      <stop offset="0%" stop-color="#E63946" stop-opacity="1" />
+      <stop offset="55%" stop-color="#E63946" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#E63946" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Spectra E-Ink Mesh Node 2: Upper-Right Warm Amber -->
+    <radialGradient id="meshAmber" cx="76%" cy="24%" r="60%">
+      <stop offset="0%" stop-color="#F4A261" stop-opacity="0.95" />
+      <stop offset="55%" stop-color="#F4A261" stop-opacity="0.5" />
+      <stop offset="100%" stop-color="#F4A261" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Spectra E-Ink Mesh Node 3: Lower-Left E-Ink Teal -->
+    <radialGradient id="meshTeal" cx="26%" cy="76%" r="62%">
+      <stop offset="0%" stop-color="#2A9D8F" stop-opacity="0.95" />
+      <stop offset="55%" stop-color="#2A9D8F" stop-opacity="0.5" />
+      <stop offset="100%" stop-color="#2A9D8F" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Spectra E-Ink Mesh Node 4: Lower-Right Deep Slate Blue -->
+    <radialGradient id="meshBlue" cx="78%" cy="74%" r="64%">
+      <stop offset="0%" stop-color="#264653" stop-opacity="0.95" />
+      <stop offset="60%" stop-color="#264653" stop-opacity="0.5" />
+      <stop offset="100%" stop-color="#264653" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Crisp White Background -->
+  
+
+  <!-- Dedicated Unclipped Backing Silhouette Casting the Soft Drop Shadow -->
+  <path d="M 232 96 L 268 158 L 366 84 L 336 178 L 456 168 L 368 238 L 434 294 L 354 316 L 386 382 L 306 356 L 274 422 L 234 366 L 114 432 L 154 344 L 74 334 L 146 276 L 92 214 L 176 202 L 148 134 L 214 156 Z" fill="#1C1D21" filter="url(#softShadow)" />
+
+  <!-- Clipped 4-Node Spectra E-Ink Mesh Gradient Foreground -->
+  <g clip-path="url(#atchouBurstClip)">
+    <rect x="64" y="64" width="384" height="384" fill="#F4A261" />
+    <rect x="64" y="64" width="384" height="384" fill="url(#meshBlue)" />
+    <rect x="64" y="64" width="384" height="384" fill="url(#meshTeal)" />
+    <rect x="64" y="64" width="384" height="384" fill="url(#meshRed)" />
+    <rect x="64" y="64" width="384" height="384" fill="url(#meshAmber)" />
+  </g>
+</svg>

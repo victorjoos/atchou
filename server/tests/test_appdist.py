@@ -12,6 +12,14 @@ def test_no_release_yet(tmp_path):
     assert "Aucune version" in c.get("/").text
 
 
+def test_favicons_are_public(tmp_path):
+    c = TestClient(create_app(tmp_path))
+    for name, kind in [("favicon.svg", "image/svg+xml"), ("favicon.ico", "image/x-icon"), ("apple-touch-icon.png", "image/png")]:
+        r = c.get(f"/{name}")
+        assert r.status_code == 200 and r.headers["content-type"] == kind
+    assert 'href="/favicon.svg"' in c.get("/").text
+
+
 def test_release_is_public(tmp_path):
     (tmp_path / "app").mkdir()
     (tmp_path / "app" / "atchou.apk").write_bytes(b"apk")
