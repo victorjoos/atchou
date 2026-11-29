@@ -31,7 +31,8 @@ CREATE TABLE IF NOT EXISTS devices (
     advanced_at TEXT,
     last_seen TEXT,
     battery_pct REAL,
-    battery_mv INTEGER
+    battery_mv INTEGER,
+    expected_wake TEXT
 );
 """
 
@@ -49,5 +50,8 @@ def connect(path: Path) -> sqlite3.Connection:
         conn.commit()
     if "shown_at" not in columns:
         conn.execute("ALTER TABLE posts ADD COLUMN shown_at TEXT")
+        conn.commit()
+    if "expected_wake" not in {r["name"] for r in conn.execute("PRAGMA table_info(devices)")}:
+        conn.execute("ALTER TABLE devices ADD COLUMN expected_wake TEXT")
         conn.commit()
     return conn

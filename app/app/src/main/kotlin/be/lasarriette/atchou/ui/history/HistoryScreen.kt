@@ -7,7 +7,16 @@ import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import android.text.format.DateUtils
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import be.lasarriette.atchou.data.FrameStatus
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items as rowItems
@@ -88,6 +97,7 @@ fun HistoryScreen(onNewPost: () -> Unit, onOpen: (Int) -> Unit, viewModel: Histo
             modifier = Modifier.padding(16.dp),
           )
         }
+        state.frames.forEach { FrameTicker(it) }
         state.error?.let {
           Text(stringResource(R.string.history_error, it), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
         }
@@ -143,6 +153,29 @@ private val dateOnly = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).wit
 
 private fun localTime(iso: String): ZonedDateTime? =
   runCatching { Instant.parse(if (iso.endsWith("Z") || "+" in iso) iso else iso + "Z").atZone(ZoneId.systemDefault()) }.getOrNull()
+
+@Composable
+private fun FrameTicker(frame: FrameStatus) {
+  val seen = frame.lastSeen?.let { localTime(it) }
+  val ago = seen?.let {
+    DateUtils.getRelativeTimeSpanString(it.toInstant().toEpochMilli(), System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+  }
+  Row(
+    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 16.dp, vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Box(Modifier.size(10.dp).clip(CircleShape).background(if (frame.online) Color(0xFF2E7D32) else Color(0xFFC62828)))
+    Text(
+      listOfNotNull(
+        frame.name.takeIf { it.isNotBlank() },
+        ago?.let { stringResource(R.string.frame_last_seen, it) } ?: stringResource(R.string.frame_never_seen),
+        frame.batteryPct?.let { stringResource(R.string.frame_battery, it.roundToInt()) },
+      ).joinToString(" · "),
+      style = MaterialTheme.typography.labelLarge,
+      modifier = Modifier.padding(start = 8.dp),
+    )
+  }
+}
 
 @Composable
 private fun imageModel(url: String, authHeader: String?) =

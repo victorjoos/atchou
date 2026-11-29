@@ -42,6 +42,14 @@ data class PostEdit(
 )
 
 @Serializable
+data class FrameStatus(
+  val name: String = "",
+  @SerialName("last_seen") val lastSeen: String? = null,
+  @SerialName("battery_pct") val batteryPct: Double? = null,
+  val online: Boolean = true,
+)
+
+@Serializable
 data class ScheduleItem(val at: String, @SerialName("post_id") val postId: Int, val kind: String = "rotation")
 
 @Serializable
@@ -185,6 +193,10 @@ class ApiClient(
 
   suspend fun schedule(days: Int = 7): Schedule = withContext(Dispatchers.IO) {
     execute(Request.Builder().url(url("/schedule?days=$days")).build()).use { json.decodeFromString(it.body!!.string()) }
+  }
+
+  suspend fun frameStatus(): List<FrameStatus> = withContext(Dispatchers.IO) {
+    execute(Request.Builder().url(url("/frame-status")).build()).use { json.decodeFromString(it.body!!.string()) }
   }
 
   suspend fun authors(): List<String> = withContext(Dispatchers.IO) {

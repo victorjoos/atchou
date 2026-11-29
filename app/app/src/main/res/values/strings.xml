@@ -69,6 +69,9 @@
     <string name="history_pinned">Épinglée</string>
     <string name="history_excluded">Exclue</string>
     <string name="history_planned">Prévue le %1$s</string>
+    <string name="frame_last_seen">connecté %1$s</string>
+    <string name="frame_never_seen">jamais connecté</string>
+    <string name="frame_battery">batterie %1$d %%</string>
     <string name="history_upcoming">Prochainement</string>
     <string name="detail_edit_drawing">Modifier le dessin</string>
     <string name="detail_show_author">Afficher « dessiné par » sur le cadre</string>

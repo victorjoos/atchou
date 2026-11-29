@@ -69,6 +69,10 @@ def make_router(
                 p["shown_at"] = p["shown_at"] or stamp
         return pick_id
 
+    def expect(dev, wake: datetime):
+        """Remembers when the frame was told to come back, to tell whether it is overdue."""
+        conn.execute("UPDATE devices SET expected_wake = ? WHERE id = ?", (wake.strftime(TS), dev["id"]))
+
     @router.get("/image")
     def image(
         request: Request,
@@ -85,20 +89,24 @@ def make_router(
             (now.strftime(TS), battery, battery_mv, dev["id"]),
         )
         if calibration.pattern_active(data_dir):
+            expect(dev, now + timedelta(minutes=cfg.min_wake_min))
             conn.commit()
             return respond(request, format, calibration.pattern_file(data_dir, format), "calibration-pattern",
                            {"X-Next-Wake-At": (now + timedelta(minutes=cfg.min_wake_min)).strftime(TS),
                             "X-Server-Time": now.strftime(TS)})
         pct = battery if battery is not None else dev["battery_pct"]
         if pct is not None and 0 <= pct < lowbatt.CHARGE_BELOW:
+            expect(dev, now + timedelta(hours=12))
             conn.commit()
             return respond(request, format, lambda: lowbatt.charge_bytes(format, pct), "low-battery",
                            {"X-Next-Wake-At": (now + timedelta(hours=12)).strftime(TS), "X-Server-Time": now.strftime(TS)})
         posts = all_posts()
         post_id = advance(dev, posts, now)
+        next_wake = scheduler.next_wake(now, posts, cfg)
+        expect(dev, next_wake)
         conn.commit()
         headers = {
-            "X-Next-Wake-At": scheduler.next_wake(now, posts, cfg).strftime(TS),
+            "X-Next-Wake-At": next_wake.strftime(TS),
             "X-Server-Time": now.strftime(TS),
         }
         if post_id is None:

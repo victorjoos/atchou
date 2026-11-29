@@ -101,6 +101,17 @@ def test_frame_flow(tmp_path):
     assert Image.open(io.BytesIO(r.content)).convert("RGB").getpixel((0, 0)) == (255, 0, 0)
 
 
+def test_frame_status_reports_overdue(tmp_path):
+    client, clock = make_client(tmp_path)
+    assert client.get("/frame-status").json()[0]["last_seen"] is None
+    client.get("/frame/image", params={"battery": 64})
+    s = client.get("/frame-status").json()[0]
+    assert s["battery_pct"] == 64 and s["online"] and s["last_seen"] == "2026-12-03T09:00:00Z"
+
+    clock["now"] += timedelta(days=2)
+    assert client.get("/frame-status").json()[0]["online"] is False
+
+
 def test_low_battery_badge_and_charge_screen(tmp_path):
     client, clock = make_client(tmp_path)
     upload(client, (255, 255, 255))

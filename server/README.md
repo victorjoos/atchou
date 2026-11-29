@@ -52,6 +52,9 @@ Rotation is deterministic: quiet-day pictures follow random *cycles* that are dr
 `rotation_state`), so the order can be shown in advance with `GET /schedule?days=7`. A new post is shown at once
 through the day queue and joins the cycles after the current one.
 
+`GET /frame-status` (user auth) reports each frame's last contact and battery. `online` turns false when the frame is more than
+30 minutes past the wake time the server last gave it (`devices.expected_wake`); the app shows this as a green/red dot.
+
 ## Panel color calibration
 
 The server keeps the original image and quantizes when the frame asks, using the measured palette (`data/palette.json`).
