@@ -35,7 +35,7 @@ deployment, firmware.
     `strings.xml` in French (Google sign-in and canvas tool labels still to do).
 
 ## Phase 2 – Frame-facing server logic
-8. ✅ **Scheduler**: day queue (newest first, overflow to next days), decay-weighted
+8. ✅ **Scheduler**: day queue (oldest first, overflow to next days), decay-weighted
    rotation pool, pin/exclude; unit tests.
 9. ✅ **Frame API**: device token, current image + ETag, native packed buffer,
    battery report, `next_wake_at` logic (quiet/busy/scheduled, clamps); unit tests.

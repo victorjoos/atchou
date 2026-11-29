@@ -15,7 +15,6 @@
     <string name="camera_mode_drawing">Dessin</string>
     <string name="camera_scan_failed">Échec du scan du dessin : %1$s</string>
 
-    <string name="send_title">Nouvelle publication</string>
     <string name="send_preview">Aperçu</string>
     <string name="send_retake">Reprendre</string>
     <string name="send_author">Dessiné par (facultatif)</string>
@@ -31,11 +30,7 @@
     <string name="tool_undo">Annuler</string>
     <string name="tool_text_title">Texte à ajouter</string>
     <string name="tool_text_add">Ajouter</string>
-    <string name="send_draw_locked">Le recadrage est verrouillé : revenez en arrière pour le modifier.</string>
     <string name="send_rotate">Pivoter</string>
-    <string name="send_crop_hint">Pincez et faites glisser l’aperçu pour recadrer.</string>
-    <string name="send_brightness">Luminosité</string>
-    <string name="send_contrast">Contraste</string>
     <string name="send_pinned">Épingler (garder longtemps)</string>
     <string name="send_exclude">Exclure de la rotation</string>
     <string name="send_show_on">Afficher le</string>
@@ -78,10 +73,6 @@
     <string name="frame_battery">batterie %1$d %%</string>
     <string name="history_upcoming">Prochainement</string>
     <string name="detail_edit_drawing">Modifier le dessin</string>
-    <string name="detail_show_author">Afficher « dessiné par » sur le cadre</string>
-    <string name="detail_pinned">Épinglée (toujours dans la rotation)</string>
-    <string name="detail_excluded">Exclue de la rotation</string>
-    <string name="detail_show_on">Afficher le (optionnel)</string>
     <string name="update_title">Mise à jour disponible</string>
     <string name="update_text">La version %1$s est disponible. Voulez-vous l\'installer ?</string>
     <string name="update_install">Mettre à jour</string>

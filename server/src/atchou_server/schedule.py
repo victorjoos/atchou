@@ -22,9 +22,10 @@ def make_router(conn: sqlite3.Connection, cfg: Config, now_fn: Callable[[], date
     def schedule(days: int = Query(7, ge=1, le=30)):
         now = now_fn().astimezone(timezone.utc).replace(microsecond=0)
         posts = [dict(r) for r in conn.execute("SELECT * FROM posts")]
-        dev = conn.execute("SELECT current_post_id FROM devices WHERE current_post_id IS NOT NULL ORDER BY id LIMIT 1").fetchone()
+        dev = conn.execute("SELECT current_post_id, expected_wake FROM devices ORDER BY id LIMIT 1").fetchone()
         current = dev["current_post_id"] if dev and any(p["id"] == dev["current_post_id"] for p in posts) else None
-        items = rotation.plan(conn, posts, current, now, cfg, rng, days)
+        first_wake = scheduler.parse_utc(dev["expected_wake"]) if dev and dev["expected_wake"] else None
+        items = rotation.plan(conn, posts, current, now, cfg, rng, days, first_wake=first_wake)
         conn.commit()
         return {"current": current, "items": items}
 

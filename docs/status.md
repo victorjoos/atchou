@@ -11,7 +11,7 @@ _Last updated: 2026-11-20_
 - Image pipeline: EXIF transpose, rotate, crop (5:3), resize to 800×480, brightness/contrast, quantize to the 6 panel colors (dither or exact palette), author overlay.
 - API: preview, create, list, get, image, patch, delete, authors.
 - Writes a packed `panel.bin` for the frame.
-- Scheduler (day queue newest-first with carry-over, weighted rotation pool with configurable decay, pin boost, 06:00–22:00 window) and frame API (`/frame/image`, per-device tokens in DB, ETag, battery, `X-Next-Wake-At`); `scripts/frame_sim.py` simulator. See `server/README.md`.
+- Scheduler (day queue oldest-first with carry-over, weighted rotation pool with configurable decay, pin boost, 06:00–22:00 window) and frame API (`/frame/image`, per-device tokens in DB, ETag, battery, `X-Next-Wake-At`); `scripts/frame_sim.py` simulator. See `server/README.md`.
 - Auth: Google ID-token login, own signed session token, email allowlist; `config.toml` (children, allowlist, schedule). Open when no client ID is set. Setup steps in `server/README.md`.
 - 12 passing tests.
 - Deployment (`deploy/`): `server/Dockerfile`, `deploy/build.sh` (push to ghcr.io), Ansible playbook (base, app with docker-compose + Caddy, restic backup to B2). Syntax-checked only; not yet run on a VPS. See `deploy/README.md`.

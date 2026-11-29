@@ -35,7 +35,7 @@ A family app to send drawings, photos and text to a 7" Waveshare PhotoPainter
    the firmware. Drawing posts use the exact palette (no dithering) initially.
 3. **Scheduling**
    - An item shows on its scheduled day (default: the day it is sent). If
-     several items target one day, newest first, overflow goes to following days.
+     several items target one day, oldest first (a new post waits behind the ones already queued), overflow goes to following days.
    - Once shown, items stay in a rotation pool (unless excluded), selected by
      weighted random with age decay; pinned items get a boost.
    - Configurable: rotation slots per day (default 1–2), busy-day interval,

@@ -23,7 +23,7 @@ def post(id, created, shown=None, show_on=None, pinned=False, excluded=False):
             "shown_at": shown, "pinned": pinned, "exclude_from_rotation": excluded}
 
 
-def test_queue_is_newest_first_and_carries_over():
+def test_queue_is_oldest_first_and_carries_over():
     now = local(2026, 12, 3, 10)
     posts = [
         post(1, local(2026, 12, 2, 9)),  # missed yesterday
@@ -32,7 +32,7 @@ def test_queue_is_newest_first_and_carries_over():
         post(4, local(2026, 12, 1, 9), shown="x"),
         post(5, local(2026, 12, 3, 9), show_on="2026-12-10"),
     ]
-    assert [p["id"] for p in scheduler.queued(posts, now, CFG)] == [3, 2, 1]
+    assert [p["id"] for p in scheduler.queued(posts, now, CFG)] == [1, 2, 3]
 
 
 def test_next_wake_quiet_busy_scheduled_and_clamped():
@@ -116,6 +116,16 @@ def test_frame_status_reports_overdue(tmp_path):
     conn.execute("UPDATE devices SET expected_wake = NULL, last_seen = ?", ((clock["now"] - timedelta(hours=26)).strftime("%Y-%m-%dT%H:%M:%SZ"),))
     conn.commit()
     assert client.get("/frame-status").json()[0]["online"] is False
+
+
+def test_schedule_starts_at_the_wake_time_given_to_the_frame(tmp_path):
+    client, clock = make_client(tmp_path)
+    upload(client, (255, 0, 0))
+    r = client.get("/frame/image")
+    wake = r.headers["x-next-wake-at"]
+    new = upload(client, (0, 0, 255))  # queued: the frame will show it at that wake, not before
+    first = client.get("/schedule").json()["items"][0]
+    assert first["post_id"] == new and first["at"] == wake
 
 
 def test_low_battery_badge_and_charge_screen(tmp_path):

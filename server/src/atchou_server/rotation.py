@@ -107,8 +107,10 @@ def next_rotation_pick(conn: sqlite3.Connection, posts: list[dict], current_id: 
 
 
 def plan(conn: sqlite3.Connection, posts: list[dict], current_id: int | None, now: datetime, cfg: Config,
-         rng: random.Random, days: int, limit: int = 200) -> list[dict]:
-    """The pictures the frame will show in the next [days], in order, with the time of each."""
+         rng: random.Random, days: int, limit: int = 200, first_wake: datetime | None = None) -> list[dict]:
+    """The pictures the frame will show in the next [days], in order, with the time of each.
+
+    [first_wake] is when the frame was told to come back; the frame cannot show anything sooner."""
     state, elig = load(conn), eligible(posts)
     sync(state, elig)
     ensure(state, elig, len(cfg.slots) * days + len(posts), now, cfg, rng, current_id)
@@ -120,7 +122,7 @@ def plan(conn: sqlite3.Connection, posts: list[dict], current_id: int | None, no
     out: list[dict] = []
     t, end, last = now, now + timedelta(days=days), current_id
     while len(out) < limit:
-        wake = scheduler.next_wake(t, sim, cfg)
+        wake = first_wake if first_wake and not out and first_wake > now else scheduler.next_wake(t, sim, cfg)
         if wake >= end:
             break
         queue = scheduler.queued(sim, wake, cfg)

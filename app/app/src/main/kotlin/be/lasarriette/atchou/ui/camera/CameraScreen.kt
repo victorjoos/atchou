@@ -36,6 +36,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -180,19 +183,20 @@ private fun CameraContent(onImage: (String, Boolean) -> Unit, onGallery: () -> U
     },
     label = "labelAngle",
   )
-  val flip = @Composable {
-    TextButton(onClick = { useBack = !useBack }) { Text(stringResource(R.string.camera_flip), color = Color.White, modifier = Modifier.rotate(labelAngle)) }
-  }
-  val gallery = @Composable {
-    TextButton(onClick = onGallery, modifier = Modifier.size(width = 96.dp, height = 48.dp)) {
-      Text(stringResource(R.string.camera_gallery), color = Color.White, modifier = Modifier.rotate(labelAngle))
+  // Icons keep the controls inside the screen in landscape; they turn with the phone like the old labels.
+  val iconButton = @Composable { onClick: () -> Unit, icon: Int, description: Int ->
+    IconButton(onClick = onClick, modifier = Modifier.size(56.dp)) {
+      Icon(
+        painterResource(icon),
+        contentDescription = stringResource(description),
+        tint = Color.White,
+        modifier = Modifier.size(32.dp).rotate(labelAngle),
+      )
     }
   }
-  val history = @Composable {
-    TextButton(onClick = onHistory, modifier = Modifier.size(width = 96.dp, height = 48.dp)) {
-      Text(stringResource(R.string.camera_history), color = Color.White, modifier = Modifier.rotate(labelAngle))
-    }
-  }
+  val flip = @Composable { iconButton({ useBack = !useBack }, R.drawable.ic_flip_camera, R.string.camera_flip) }
+  val gallery = @Composable { iconButton(onGallery, R.drawable.ic_photo_library, R.string.camera_gallery) }
+  val history = @Composable { iconButton(onHistory, R.drawable.ic_history, R.string.camera_history) }
   val shutter = @Composable {
     Box(
       modifier = Modifier

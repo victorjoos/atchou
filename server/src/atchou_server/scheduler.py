@@ -22,10 +22,10 @@ def in_window(now: datetime, cfg: Config) -> bool:
 
 
 def queued(posts: list[dict], now: datetime, cfg: Config) -> list[dict]:
-    """Not-yet-shown posts due today or earlier (missed days carry over), today's first, newest first."""
+    """Not-yet-shown posts due today or earlier, in the order they will be shown: oldest day and post first, so a new post waits behind the ones already queued."""
     today = now.astimezone(cfg.tz).date()
     due = [p for p in posts if not p["shown_at"] and effective_day(p, cfg) <= today]
-    return sorted(due, key=lambda p: (effective_day(p, cfg), p["id"]), reverse=True)
+    return sorted(due, key=lambda p: (effective_day(p, cfg), p["id"]))
 
 
 def keep_probability(post: dict, now: datetime, cfg: Config) -> float:

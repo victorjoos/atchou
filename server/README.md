@@ -49,8 +49,8 @@ Scheduling env vars (defaults): `ATCHOU_TIMEZONE` (Europe/Brussels), `ATCHOU_SLO
 be in a new rotation cycle halves every N days of age; pinned posts are always in).
 
 Rotation is deterministic: quiet-day pictures follow random *cycles* that are drawn once and stored (table
-`rotation_state`), so the order can be shown in advance with `GET /schedule?days=7`. A new post is shown at once
-through the day queue and joins the cycles after the current one.
+`rotation_state`), so the order can be shown in advance with `GET /schedule?days=7`. A new post goes through the day queue, behind the posts already queued,
+and is shown at the frame's next wake (`devices.expected_wake`, which `/schedule` uses as its first time); it joins the cycles after the current one.
 
 `GET /frame-status` (user auth) reports each frame's last contact and battery. `online` turns false when the frame is more than
 30 minutes past the wake time the server last gave it (`devices.expected_wake`); the app shows this as a green/red dot.

@@ -27,10 +27,7 @@ data class SendState(
   val showAuthor: Boolean = true,
   val mode: String = "dither",
   val rotate: Int = 0,
-  val brightness: Float = 1f,
-  val contrast: Float = 1f,
   val zoom: Float = 1f,
-  val hasOverlay: Boolean = false,
   val showOn: String? = null,
   val pinned: Boolean = false,
   val excludeFromRotation: Boolean = false,
@@ -61,7 +58,6 @@ class SendViewModel(app: Application) : AndroidViewModel(app) {
 
   fun onPicked(uri: Uri, drawing: Boolean = false, rotate: Int = 0, crop: String? = null, overlay: String = "[]") {
     this.overlay = overlay
-    _state.update { it.copy(hasOverlay = overlay != "[]") }
     // Drawings use the exact palette: dithering would add noise to flat colors.
     isDrawing = drawing
     if (drawing) _state.update { it.copy(mode = "drawing") }
@@ -109,23 +105,6 @@ class SendViewModel(app: Application) : AndroidViewModel(app) {
     _state.update { it.copy(zoom = zoom) }
   }
 
-  fun rotate() {
-    _state.update { it.copy(rotate = (it.rotate + 90) % 360, zoom = 1f) }
-    centerX = 0.5f
-    centerY = 0.5f
-    refreshPreview(immediately = true)
-  }
-
-  fun setBrightness(value: Float) {
-    _state.update { it.copy(brightness = value) }
-    refreshPreview()
-  }
-
-  fun setContrast(value: Float) {
-    _state.update { it.copy(contrast = value) }
-    refreshPreview()
-  }
-
   fun setShowOn(value: String?) = _state.update { it.copy(showOn = value) }
   fun setPinned(value: Boolean) = _state.update { it.copy(pinned = value) }
   fun setExclude(value: Boolean) = _state.update { it.copy(excludeFromRotation = value) }
@@ -139,16 +118,6 @@ class SendViewModel(app: Application) : AndroidViewModel(app) {
     return cw / zoom to ch / zoom
   }
 
-  /** Pinch/drag on the preview: [panX]/[panY] are fractions of the visible box, [zoomBy] a factor. */
-  fun transform(panX: Float, panY: Float, zoomBy: Float) {
-    val zoom = (_state.value.zoom * zoomBy).coerceIn(1f, 6f)
-    val (cw, ch) = cropSize(zoom)
-    centerX = (centerX - panX * cw).coerceIn(cw / 2, 1 - cw / 2)
-    centerY = (centerY - panY * ch).coerceIn(ch / 2, 1 - ch / 2)
-    _state.update { it.copy(zoom = zoom) }
-    refreshPreview()
-  }
-
   private fun options(): PostOptions {
     val s = _state.value
     val (cw, ch) = cropSize(s.zoom)
@@ -156,7 +125,7 @@ class SendViewModel(app: Application) : AndroidViewModel(app) {
     val y = (centerY - ch / 2).coerceIn(0f, 1 - ch)
     return PostOptions(
       author = s.author.trim(), showAuthor = s.showAuthor, mode = s.mode, sender = atchou.settings.senderName,
-      rotate = s.rotate, brightness = s.brightness, contrast = s.contrast,
+      rotate = s.rotate,
       crop = "$x,$y,$cw,$ch", overlay = overlay,
       showOn = s.showOn, pinned = s.pinned, excludeFromRotation = s.excludeFromRotation,
     )

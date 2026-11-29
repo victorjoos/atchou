@@ -14,14 +14,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +51,7 @@ import be.lasarriette.atchou.data.Post
 import be.lasarriette.atchou.data.PostEdit
 import be.lasarriette.atchou.ui.appViewModel
 import be.lasarriette.atchou.ui.overlay.DrawingState
+import be.lasarriette.atchou.ui.post.PostFields
 import be.lasarriette.atchou.ui.overlay.TextDialog
 import be.lasarriette.atchou.ui.overlay.ToolOptions
 import be.lasarriette.atchou.ui.overlay.drawOverlay
@@ -60,7 +60,6 @@ import coil3.compose.AsyncImage
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
-import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -73,6 +72,7 @@ private const val PANEL_WIDTH = 800f
 
 data class DetailState(
   val post: Post? = null,
+  val authors: List<String> = emptyList(),
   val base: Bitmap? = null,
   val busy: Boolean = false,
   val error: String? = null,
@@ -90,6 +90,7 @@ class PostDetailViewModel(app: Application) : AndroidViewModel(app) {
 
   fun load(id: Int) {
     viewModelScope.launch {
+      runCatching { atchou.api.authors() }.onSuccess { a -> _state.update { it.copy(authors = a) } }
       try {
         _state.update { it.copy(post = atchou.api.getPost(id), error = null) }
       } catch (e: Exception) {
@@ -139,7 +140,7 @@ fun PostDetailScreen(
   LaunchedEffect(state.saved) { if (state.saved) onBack() }
 
   val post = state.post
-  Column(modifier = Modifier.fillMaxSize().navigationBarsPadding().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+  Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     if (post == null) {
       Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
     } else {
@@ -147,8 +148,7 @@ fun PostDetailScreen(
       var showAuthor by remember(post.id) { mutableStateOf(post.showAuthor) }
       var pinned by remember(post.id) { mutableStateOf(post.pinned) }
       var excluded by remember(post.id) { mutableStateOf(post.excludeFromRotation) }
-      var showOn by remember(post.id) { mutableStateOf(post.showOn.orEmpty()) }
-      val dateOk = showOn.isEmpty() || runCatching { LocalDate.parse(showOn) }.isSuccess
+      var showOn by remember(post.id) { mutableStateOf(post.showOn) }
 
       AsyncImage(
         model = ImageRequest.Builder(LocalContext.current).data(viewModel.url(post.imageUrl) + "?v=${post.imageVersion}").apply {
@@ -158,48 +158,36 @@ fun PostDetailScreen(
         contentScale = ContentScale.Fit,
         modifier = Modifier.fillMaxWidth().aspectRatio(5f / 3f),
       )
-      OutlinedButton(onClick = onEditDrawing, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.detail_edit_drawing)) }
-      OutlinedTextField(
-        value = author,
-        onValueChange = { author = it },
-        label = { Text(stringResource(R.string.send_author)) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-      )
-      SwitchRow(stringResource(R.string.detail_show_author), showAuthor) { showAuthor = it }
-      SwitchRow(stringResource(R.string.detail_pinned), pinned) { pinned = it }
-      SwitchRow(stringResource(R.string.detail_excluded), excluded) { excluded = it }
-      OutlinedTextField(
-        value = showOn,
-        onValueChange = { showOn = it },
-        label = { Text(stringResource(R.string.detail_show_on)) },
-        placeholder = { Text("AAAA-MM-JJ") },
-        isError = !dateOk,
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-      )
-      state.error?.let { Text(stringResource(R.string.history_error, it), color = MaterialTheme.colorScheme.error) }
-      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = onBack) { Text(stringResource(R.string.history_cancel)) }
-        Button(
-          enabled = dateOk && !state.busy,
-          onClick = {
-            viewModel.save(
-              post.id,
-              PostEdit(author = author.trim(), showAuthor = showAuthor, pinned = pinned, excludeFromRotation = excluded, showOn = showOn),
-            )
-          },
-        ) { Text(stringResource(R.string.history_save)) }
+      Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedButton(onClick = onEditDrawing, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.detail_edit_drawing)) }
+        PostFields(
+          author = author,
+          onAuthor = { author = it },
+          authors = state.authors,
+          showAuthor = showAuthor,
+          onShowAuthor = { showAuthor = it },
+          pinned = pinned,
+          onPinned = { pinned = it },
+          excluded = excluded,
+          onExcluded = { excluded = it },
+          showOn = showOn,
+          onShowOn = { showOn = it },
+        )
+        state.error?.let { Text(stringResource(R.string.history_error, it), color = MaterialTheme.colorScheme.error) }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+          TextButton(onClick = onBack) { Text(stringResource(R.string.history_cancel)) }
+          Button(
+            enabled = !state.busy,
+            onClick = {
+              viewModel.save(
+                post.id,
+                PostEdit(author = author.trim(), showAuthor = showAuthor, pinned = pinned, excludeFromRotation = excluded, showOn = showOn.orEmpty()),
+              )
+            },
+          ) { Text(stringResource(R.string.history_save)) }
+        }
       }
     }
-  }
-}
-
-@Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-    Text(label, modifier = Modifier.weight(1f))
-    Switch(checked = checked, onCheckedChange = onChange)
   }
 }
 
