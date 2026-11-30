@@ -70,11 +70,13 @@ fun SendScreen(uri: String, drawing: Boolean, rotate: Int, crop: String?, overla
         onExcluded = viewModel::setExclude,
         showOn = state.showOn,
         onShowOn = viewModel::setShowOn,
+        extra = {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.send_dither), modifier = Modifier.weight(1f))
+            Switch(checked = state.mode == "dither", onCheckedChange = { viewModel.setDither(it) })
+          }
+        },
       )
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.send_dither), modifier = Modifier.weight(1f))
-        Switch(checked = state.mode == "dither", onCheckedChange = { viewModel.setDither(it) })
-      }
       state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = onBack) { Text(stringResource(R.string.send_retake)) }

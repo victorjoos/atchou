@@ -56,6 +56,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import be.lasarriette.atchou.ui.appViewModel
@@ -67,7 +70,6 @@ import be.lasarriette.atchou.data.Post
 fun HistoryScreen(onNewPost: () -> Unit, onOpen: (Int) -> Unit, viewModel: HistoryViewModel = appViewModel { HistoryViewModel(it) }) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   var showSettings by remember { mutableStateOf(false) }
-  var toDelete by remember { mutableStateOf<Post?>(null) }
 
   val pending by viewModel.pending.collectAsStateWithLifecycle()
 
@@ -77,7 +79,12 @@ fun HistoryScreen(onNewPost: () -> Unit, onOpen: (Int) -> Unit, viewModel: Histo
   Scaffold(
     topBar = {
       CenterAlignedTopAppBar(
-        title = { Text(stringResource(R.string.app_name)) },
+        title = {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(48.dp))
+            Text(stringResource(R.string.app_name))
+          }
+        },
         actions = { TextButton(onClick = { showSettings = true }) { Text(stringResource(R.string.history_server)) } },
       )
     },
@@ -100,6 +107,12 @@ fun HistoryScreen(onNewPost: () -> Unit, onOpen: (Int) -> Unit, viewModel: Histo
         state.error?.let {
           Text(stringResource(R.string.history_error, it), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
         }
+        if (state.posts.isEmpty() && !state.loading && state.error == null) {
+          Column(modifier = Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.history_empty_title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.history_empty_text), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+          }
+        }
         LazyVerticalGrid(
           columns = GridCells.Adaptive(minSize = 160.dp),
           contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
@@ -114,23 +127,11 @@ fun HistoryScreen(onNewPost: () -> Unit, onOpen: (Int) -> Unit, viewModel: Histo
           }
           items(state.posts, key = { it.id }) { post ->
             val planned = state.schedule.items.firstOrNull { it.postId == post.id }?.at
-            PostCard(post, planned, viewModel.url(post.imageUrl), viewModel.authHeader(), onOpen = { onOpen(post.id) }, onDelete = { toDelete = post })
+            PostCard(post, planned, viewModel.url(post.imageUrl), viewModel.authHeader(), onOpen = { onOpen(post.id) })
           }
         }
       }
     }
-  }
-
-  toDelete?.let { post ->
-    AlertDialog(
-      onDismissRequest = { toDelete = null },
-      title = { Text(stringResource(R.string.history_delete_title)) },
-      text = { Text(stringResource(R.string.history_delete_text)) },
-      confirmButton = {
-        TextButton(onClick = { viewModel.delete(post); toDelete = null }) { Text(stringResource(R.string.history_delete)) }
-      },
-      dismissButton = { TextButton(onClick = { toDelete = null }) { Text(stringResource(R.string.history_cancel)) } },
-    )
   }
 
   if (showSettings) {
@@ -211,7 +212,7 @@ private fun Upcoming(state: HistoryState, viewModel: HistoryViewModel, onOpen: (
 }
 
 @Composable
-private fun PostCard(post: Post, planned: String?, imageUrl: String, authHeader: String?, onOpen: () -> Unit, onDelete: () -> Unit) {
+private fun PostCard(post: Post, planned: String?, imageUrl: String, authHeader: String?, onOpen: () -> Unit) {
   Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
     AsyncImage(
       model = imageModel("$imageUrl?v=${post.imageVersion}", authHeader),
@@ -238,7 +239,6 @@ private fun PostCard(post: Post, planned: String?, imageUrl: String, authHeader:
           style = MaterialTheme.typography.bodySmall,
         )
       }
-      TextButton(onClick = onDelete) { Text(stringResource(R.string.history_delete)) }
     }
   }
 }

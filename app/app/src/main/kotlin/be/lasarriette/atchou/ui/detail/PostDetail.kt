@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -114,6 +116,17 @@ class PostDetailViewModel(app: Application) : AndroidViewModel(app) {
     }
   }
 
+  fun delete(id: Int) {
+    viewModelScope.launch {
+      try {
+        atchou.api.deletePost(id)
+        _state.update { it.copy(saved = true) }
+      } catch (e: Exception) {
+        _state.update { it.copy(error = e.message ?: e.javaClass.simpleName) }
+      }
+    }
+  }
+
   fun save(id: Int, edit: PostEdit) {
     viewModelScope.launch {
       _state.update { it.copy(busy = true, error = null) }
@@ -149,6 +162,16 @@ fun PostDetailScreen(
       var pinned by remember(post.id) { mutableStateOf(post.pinned) }
       var excluded by remember(post.id) { mutableStateOf(post.excludeFromRotation) }
       var showOn by remember(post.id) { mutableStateOf(post.showOn) }
+      var confirmDelete by remember { mutableStateOf(false) }
+      if (confirmDelete) {
+        AlertDialog(
+          onDismissRequest = { confirmDelete = false },
+          title = { Text(stringResource(R.string.history_delete_title)) },
+          text = { Text(stringResource(R.string.history_delete_text)) },
+          confirmButton = { TextButton(onClick = { confirmDelete = false; viewModel.delete(post.id) }) { Text(stringResource(R.string.history_delete)) } },
+          dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.history_cancel)) } },
+        )
+      }
 
       AsyncImage(
         model = ImageRequest.Builder(LocalContext.current).data(viewModel.url(post.imageUrl) + "?v=${post.imageVersion}").apply {
@@ -173,7 +196,10 @@ fun PostDetailScreen(
           showOn = showOn,
           onShowOn = { showOn = it },
         )
-        state.error?.let { Text(stringResource(R.string.history_error, it), color = MaterialTheme.colorScheme.error) }
+        state.error?.let { Text(stringResource(R.string.detail_error), color = MaterialTheme.colorScheme.error) }
+        TextButton(onClick = { confirmDelete = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+          Text(stringResource(R.string.detail_delete))
+        }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
           TextButton(onClick = onBack) { Text(stringResource(R.string.history_cancel)) }
           Button(
@@ -223,7 +249,7 @@ fun OverlayEditScreen(id: Int, onBack: () -> Unit, viewModel: PostDetailViewMode
       }
       Column(modifier = Modifier.padding(12.dp)) {
         ToolOptions(drawing, withCrop = false)
-        state.error?.let { Text(stringResource(R.string.history_error, it), color = MaterialTheme.colorScheme.error) }
+        state.error?.let { Text(stringResource(R.string.detail_error), color = MaterialTheme.colorScheme.error) }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
           TextButton(onClick = onBack) { Text(stringResource(R.string.history_cancel), color = Color.White) }
           TextButton(enabled = drawing.undoStack.isNotEmpty(), onClick = drawing::undo) {

@@ -10,6 +10,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -31,6 +32,9 @@ import be.lasarriette.atchou.R
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 
 /** The fields shared by the new-post screen and the edit screen. [showOn] is an ISO date, optionally followed by `THH:MM`; null follows the default schedule. */
 @Composable
@@ -46,6 +50,7 @@ fun PostFields(
   onExcluded: (Boolean) -> Unit,
   showOn: String?,
   onShowOn: (String?) -> Unit,
+  extra: @Composable () -> Unit = {},
 ) {
   var pickingDate by remember { mutableStateOf(false) }
   var pickingTime by remember { mutableStateOf(false) }
@@ -64,20 +69,34 @@ fun PostFields(
       authors.forEach { name -> FilterChip(selected = author == name, onClick = { onAuthor(name) }, label = { Text(name) }) }
     }
   }
-  SwitchRow(stringResource(R.string.send_show_author), showAuthor, onShowAuthor)
-  SwitchRow(stringResource(R.string.send_pinned), pinned, onPinned)
-  SwitchRow(stringResource(R.string.send_exclude), excluded, onExcluded)
-  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    Text(stringResource(R.string.send_show_on), modifier = Modifier.weight(1f))
-    OutlinedButton(onClick = { pickingDate = true }) { Text(day ?: stringResource(R.string.send_show_on_today)) }
-    if (showOn != null) TextButton(onClick = { onShowOn(null) }) { Text(stringResource(R.string.send_show_on_clear)) }
+  if (author.isNotBlank()) SwitchRow(stringResource(R.string.send_show_author), showAuthor, onShowAuthor)
+
+  val summary = when {
+    time != null -> stringResource(R.string.send_when_time, prettyDay(day), time)
+    day != null -> stringResource(R.string.send_when_day, prettyDay(day))
+    else -> stringResource(R.string.send_when_default)
   }
-  if (day != null) {
+  var open by remember { mutableStateOf(pinned || excluded || showOn != null) }
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(summary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+    TextButton(onClick = { open = !open }) { Text(stringResource(if (open) R.string.send_options_hide else R.string.send_options)) }
+  }
+  if (open) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text(stringResource(R.string.send_show_at), modifier = Modifier.weight(1f))
-      OutlinedButton(onClick = { pickingTime = true }) { Text(time ?: stringResource(R.string.send_show_at_split)) }
-      if (time != null) TextButton(onClick = { onShowOn(day) }) { Text(stringResource(R.string.send_show_on_clear)) }
+      Text(stringResource(R.string.send_show_on), modifier = Modifier.weight(1f))
+      OutlinedButton(onClick = { pickingDate = true }) { Text(if (day != null) prettyDay(day) else stringResource(R.string.send_show_on_today)) }
+      if (showOn != null) TextButton(onClick = { onShowOn(null) }) { Text(stringResource(R.string.send_show_on_clear)) }
     }
+    if (day != null) {
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.send_show_at), modifier = Modifier.weight(1f))
+        OutlinedButton(onClick = { pickingTime = true }) { Text(time ?: stringResource(R.string.send_show_at_split)) }
+        if (time != null) TextButton(onClick = { onShowOn(day) }) { Text(stringResource(R.string.send_show_on_clear)) }
+      }
+    }
+    SwitchRow(stringResource(R.string.send_pinned), pinned, onPinned)
+    SwitchRow(stringResource(R.string.send_exclude), excluded, onExcluded)
+    extra()
   }
   if (pickingTime) {
     TimeDialog(time) { picked ->
@@ -92,6 +111,10 @@ fun PostFields(
     }
   }
 }
+
+@Composable
+private fun prettyDay(iso: String?): String =
+  runCatching { LocalDate.parse(iso).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())) }.getOrDefault(iso.orEmpty())
 
 @Composable
 private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
