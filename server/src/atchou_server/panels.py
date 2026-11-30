@@ -3,9 +3,10 @@
 import hashlib
 import json
 import os
-import sqlite3
+
 from pathlib import Path
 
+from . import db
 from . import imaging
 
 
@@ -15,7 +16,7 @@ def _write_atomic(path: Path, data: bytes) -> None:
     os.replace(tmp, path)
 
 
-def _params(conn: sqlite3.Connection, post_id: int) -> imaging.EditParams:
+def _params(conn: db.Database, post_id: int) -> imaging.EditParams:
     row = conn.execute("SELECT params, overlay, author, show_author FROM posts WHERE id = ?", (post_id,)).fetchone()
     params = json.loads(row["params"])
     params.update(author=row["author"], show_author=bool(row["show_author"]))  # editable after posting
@@ -28,12 +29,12 @@ def invalidate(data_dir: Path, post_id: int) -> None:
             f.unlink(missing_ok=True)
 
 
-def adjusted_image(data_dir: Path, conn: sqlite3.Connection, post_id: int):
+def adjusted_image(data_dir: Path, conn: db.Database, post_id: int):
     d = data_dir / "posts" / str(post_id)
     return imaging.adjust(imaging.load_image((d / "original").read_bytes()), _params(conn, post_id))
 
 
-def shown_png(data_dir: Path, conn: sqlite3.Connection, post_id: int, overlay: bool = True) -> Path:
+def shown_png(data_dir: Path, conn: db.Database, post_id: int, overlay: bool = True) -> Path:
     """The cropped, adjusted picture as the app shows it (not quantized); without the drawing to re-edit it."""
     path = data_dir / "posts" / str(post_id) / ("shown.png" if overlay else "base.png")
     if not path.exists():
@@ -45,7 +46,7 @@ def shown_png(data_dir: Path, conn: sqlite3.Connection, post_id: int, overlay: b
     return path
 
 
-def panel_file(data_dir: Path, conn: sqlite3.Connection, post_id: int, fmt: str) -> tuple[Path, str]:
+def panel_file(data_dir: Path, conn: db.Database, post_id: int, fmt: str) -> tuple[Path, str]:
     """Return the quantized panel file ("bin" or "png") for the current calibration, plus its version."""
     measured, version = imaging.load_calibration(data_dir)
     edit = _params(conn, post_id)

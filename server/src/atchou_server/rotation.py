@@ -6,10 +6,11 @@ order can be shown ahead of time). A post is shown through the day queue first, 
 
 import json
 import random
-import sqlite3
+
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
+from . import db
 from . import scheduler
 from .config import Config
 
@@ -27,12 +28,12 @@ class State:
         return State([list(c) for c in self.cycles], list(self.known))
 
 
-def load(conn: sqlite3.Connection) -> State:
+def load(conn: db.Database) -> State:
     row = conn.execute("SELECT data FROM rotation_state WHERE id = 1").fetchone()
     return State(**json.loads(row["data"])) if row else State()
 
 
-def save(conn: sqlite3.Connection, state: State) -> None:
+def save(conn: db.Database, state: State) -> None:
     conn.execute(
         "INSERT INTO rotation_state (id, data) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data",
         (json.dumps({"cycles": state.cycles, "known": state.known}),),
@@ -96,7 +97,7 @@ def pop(state: State, avoid: int | None = None) -> int | None:
     return first.pop(0)
 
 
-def next_rotation_pick(conn: sqlite3.Connection, posts: list[dict], current_id: int | None, now: datetime,
+def next_rotation_pick(conn: db.Database, posts: list[dict], current_id: int | None, now: datetime,
                        cfg: Config, rng: random.Random) -> int | None:
     state, elig = load(conn), eligible(posts)
     sync(state, elig)
@@ -106,7 +107,7 @@ def next_rotation_pick(conn: sqlite3.Connection, posts: list[dict], current_id: 
     return pick
 
 
-def plan(conn: sqlite3.Connection, posts: list[dict], current_id: int | None, now: datetime, cfg: Config,
+def plan(conn: db.Database, posts: list[dict], current_id: int | None, now: datetime, cfg: Config,
          rng: random.Random, days: int, limit: int = 200, first_wake: datetime | None = None) -> list[dict]:
     """The pictures the frame will show in the next [days], in order, with the time of each.
 

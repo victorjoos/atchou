@@ -17,13 +17,16 @@ def _csv(value: str) -> tuple[str, ...]:
     return tuple(v.strip() for v in value.split(",") if v.strip())
 
 
-@dataclass(frozen=True)
+# Mutable on purpose: the admin page edits a few settings at runtime (see admin.py).
+@dataclass
 class Config:
     # Author suggestions (the children's names).
     children: tuple[str, ...] = ()
     # Google Sign-In is enforced only when a client ID is set (leave empty for local dev).
     google_client_id: str = ""
     allowed_emails: tuple[str, ...] = ()
+    # May open the admin page; always allowed to sign in, and not editable from the web (no lock-out).
+    admin_emails: tuple[str, ...] = ()
     session_days: int = 30
     timezone: str = "Europe/Brussels"
     # Quiet-day rotation slots (local time).
@@ -44,6 +47,9 @@ class Config:
     @property
     def tz(self) -> ZoneInfo:
         return ZoneInfo(self.timezone)
+
+    def may_sign_in(self, email: str) -> bool:
+        return email in self.allowed_emails or email in self.admin_emails
 
     @property
     def auth_enabled(self) -> bool:
@@ -68,6 +74,7 @@ class Config:
             children=_csv(env["ATCHOU_KID_NAMES"]) if env.get("ATCHOU_KID_NAMES") else tuple(raw.get("children", d.children)),
             google_client_id=pick("ATCHOU_GOOGLE_CLIENT_ID", auth.get("google_client_id"), d.google_client_id),
             allowed_emails=tuple(e.strip().lower() for e in (_csv(env["ATCHOU_ALLOWED_EMAILS"]) if env.get("ATCHOU_ALLOWED_EMAILS") else auth.get("allowed_emails", d.allowed_emails))),
+            admin_emails=tuple(e.strip().lower() for e in auth.get("admin_emails", d.admin_emails)),
             session_days=int(auth.get("session_days", d.session_days)),
             timezone=pick("ATCHOU_TIMEZONE", raw.get("timezone"), d.timezone),
             slots=tuple(_time(t) for t in slots) if slots else d.slots,

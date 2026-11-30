@@ -3,7 +3,7 @@
 import hashlib
 import random
 import secrets
-import sqlite3
+
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
@@ -11,6 +11,7 @@ from typing import Callable
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 
+from . import db
 from . import battery as lowbatt, calibration, imaging, panels, rotation, scheduler
 from .config import Config
 
@@ -21,7 +22,7 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def add_device(conn: sqlite3.Connection, name: str) -> str:
+def add_device(conn: db.Database, name: str) -> str:
     """Register a frame and return its token (shown once; only the hash is stored)."""
     token = secrets.token_urlsafe(32)
     conn.execute("INSERT INTO devices (name, token_hash) VALUES (?, ?)", (name, hash_token(token)))
@@ -30,7 +31,7 @@ def add_device(conn: sqlite3.Connection, name: str) -> str:
 
 
 def make_router(
-    conn: sqlite3.Connection,
+    conn: db.Database,
     data_dir: Path,
     cfg: Config,
     now_fn: Callable[[], datetime],

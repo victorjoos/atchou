@@ -8,6 +8,7 @@ services:
     volumes:
       - ./data:/data
       - ./config.toml:/config/config.toml:ro
+      - ./caddy-logs:/caddy-logs:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/auth/config')"]
       interval: 30s

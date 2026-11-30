@@ -80,7 +80,7 @@ def make_auth(cfg: Config, data_dir: Path, verifier: Callable[[str, str], dict] 
         except ValueError:
             raise HTTPException(401, "jeton Google invalide")
         email = str(claims.get("email", "")).lower()
-        if not claims.get("email_verified") or email not in cfg.allowed_emails:
+        if not claims.get("email_verified") or not cfg.may_sign_in(email):
             raise HTTPException(403, "ce compte n’est pas autorisé")
         name = claims.get("name") or email
         ttl = cfg.session_days * 86400
@@ -93,7 +93,7 @@ def make_auth(cfg: Config, data_dir: Path, verifier: Callable[[str, str], dict] 
         scheme, _, token = (authorization or "").partition(" ")
         claims = signer.verify(token) if scheme.lower() == "bearer" else None
         # Re-check the allowlist so removing an email takes effect immediately.
-        if claims is None or claims["email"] not in cfg.allowed_emails:
+        if claims is None or not cfg.may_sign_in(claims["email"]):
             raise HTTPException(401, "connexion requise")
         return claims
 

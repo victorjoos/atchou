@@ -34,6 +34,9 @@ _Last updated: 2026-11-20_
 4. **13. Palette tuning** against the real panel.
 5. **14. ESP32-S3 firmware:** first version builds (`firmware/`), untested on the device. See `firmware/README.md`.
 
+## Web app
+Done: `/web/` (history, upcoming, send, admin) and `/admin/*` API; DB access is now serialized (fixes a race under parallel requests). Needs the Google Authorized JavaScript origin for the site.
+
 ## Open decisions
 - Tune `ATCHOU_DECAY_HALF_LIFE_DAYS` (default 365) once the app is in use.
 - Upload size limit.

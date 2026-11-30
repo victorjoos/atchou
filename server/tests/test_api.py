@@ -128,3 +128,24 @@ def test_base_image_has_no_drawing_and_author_label_is_editable(client):
     before = pixel(post["image_url"] + "?overlay=false")
     client.patch(f"/posts/{post['id']}", json={"author": "Léo", "show_author": True})
     assert pixel(post["image_url"] + "?overlay=false") != before  # the label follows the edited name
+
+
+def test_shared_connection_survives_parallel_requests(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from atchou_server import db
+
+    conn = db.connect(tmp_path / "t.sqlite")
+    for i in range(5):
+        conn.execute("INSERT INTO authors (name) VALUES (?)", (f"a{i}",))
+    conn.commit()
+
+    def work(i):
+        if i % 3 == 0:
+            conn.execute("UPDATE authors SET last_used = last_used")
+            conn.commit()
+            return 5
+        return len(conn.execute("SELECT * FROM authors").fetchall())
+
+    with ThreadPoolExecutor(16) as ex:
+        assert set(ex.map(work, range(900))) == {5}

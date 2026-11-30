@@ -20,7 +20,7 @@ PAGE = """<!doctype html>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
-:root{{--bg:#fbf8f4;--fg:#1f1b18;--muted:#675a52;--card:#f1ebe5;--accent:#b84a24;--on-accent:#fff;--teal:#276b5c}}
+:root{{--bg:#fff;--fg:#1f1b18;--muted:#675a52;--card:#f4f4f5;--accent:#b84a24;--on-accent:#fff;--teal:#276b5c}}
 @media (prefers-color-scheme:dark){{:root{{--bg:#1e1b19;--fg:#eae1db;--muted:#bfaea4;--card:#2b2623;--accent:#ffb59b;--on-accent:#5a1e05;--teal:#8fd5c3}}}}
 body{{font-family:system-ui,sans-serif;max-width:34rem;margin:0 auto;padding:2.5rem 1.25rem 3rem;line-height:1.55;background:var(--bg);color:var(--fg)}}
 header{{display:flex;align-items:center;gap:1rem}}

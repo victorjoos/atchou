@@ -7,10 +7,11 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 from PIL import UnidentifiedImageError
 from pydantic import BaseModel
 
-from . import scheduler, schedule as schedule_api, appdist, auth, db, frame, imaging, panels
+from . import admin, scheduler, schedule as schedule_api, appdist, auth, db, frame, imaging, panels
 from .config import Config
 
 class PostUpdate(BaseModel):
@@ -64,7 +65,7 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
     (data_dir / "posts").mkdir(parents=True, exist_ok=True)
     conn = db.connect(data_dir / "atchou.sqlite")
     cfg = config or Config.load(Path(os.environ.get("ATCHOU_CONFIG", data_dir / "config.toml")))
-    kids = list(cfg.children)
+    admin.load_overrides(cfg, data_dir / "settings.json")
     app = FastAPI(title="Atchou")
     auth_router, require_user = auth.make_auth(cfg, data_dir, google_verifier or auth.verify_google_token)
     app.include_router(auth_router)
@@ -73,6 +74,8 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
     rng = rng or random.Random()
     app.include_router(frame.make_router(conn, data_dir, cfg, now_fn, rng))
     app.include_router(schedule_api.make_router(conn, cfg, now_fn, rng, require_user))
+    app.include_router(admin.make_router(conn, cfg, data_dir, require_user, now_fn, now_fn()))
+    app.mount("/web", StaticFiles(directory=Path(__file__).parent / "static" / "web", html=True), name="web")
 
     def post_dir(post_id: int) -> Path:
         return data_dir / "posts" / str(post_id)
@@ -201,6 +204,7 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
     @app.get("/authors", dependencies=[Depends(require_user)])
     def authors():
         used = [r["name"] for r in conn.execute("SELECT name FROM authors ORDER BY last_used DESC")]
+        kids = list(cfg.children)
         return kids + [a for a in used if a not in kids]
 
     return app

@@ -1,12 +1,13 @@
 """Upcoming schedule for the app: which pictures the frame will show next, in order, and when."""
 
 import random
-import sqlite3
+
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from fastapi import APIRouter, Depends, Query
 
+from . import db
 from . import rotation, scheduler
 from .config import Config
 
@@ -15,7 +16,7 @@ from .config import Config
 OVERDUE_GRACE_MIN = 30
 
 
-def make_router(conn: sqlite3.Connection, cfg: Config, now_fn: Callable[[], datetime], rng: random.Random, require_user) -> APIRouter:
+def make_router(conn: db.Database, cfg: Config, now_fn: Callable[[], datetime], rng: random.Random, require_user) -> APIRouter:
     router = APIRouter()
 
     @router.get("/schedule", dependencies=[Depends(require_user)])

@@ -34,6 +34,12 @@ Creating the Google client ID (Google Cloud Console, one project):
    (debug: `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`;
    add the release key's SHA-1 later). Nothing from this one goes in the code.
 
+## Web app and admin
+
+The server serves a web app at `/web/` (history, upcoming, send a photo, admin). It signs in with Google, using the same allowlist as the app (`[auth] allowed_emails`). Add `https://<host>` to the Authorized JavaScript origins of the Web OAuth client.
+
+`/admin/*` is limited to the emails in `[auth] admin_emails` (config only). Settings edited there (children, allowed emails, schedule) are stored in `data/settings.json` and override config.toml. The access log page reads the Caddy JSON log at `ATCHOU_ACCESS_LOG` (default `/caddy-logs/access.log`).
+
 ## Frame API and scheduling
 
 Register a frame (prints its token once; only a hash is stored):
