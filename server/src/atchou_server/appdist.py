@@ -31,6 +31,7 @@ p{{text-wrap:pretty}}
 .lead{{font-size:1.15rem;margin:1.25rem 0 1.75rem}}
 a.btn{{display:inline-block;background:var(--accent);color:var(--on-accent);padding:1rem 1.6rem;border-radius:1.5rem;text-decoration:none;font-size:1.15rem;font-weight:600}}
 a.btn:focus-visible{{outline:3px solid var(--teal);outline-offset:3px}}
+.web{{margin:-.75rem 0 1.75rem}} .web a{{color:var(--accent);font-weight:600}}
 .meta{{color:var(--muted);font-size:.95rem;margin:.75rem 0 0}}
 ol{{padding-left:1.4rem}} li{{margin:.6rem 0;text-wrap:pretty}}
 .note{{background:var(--card);border-radius:1rem;padding:1rem 1.25rem;margin-top:1.25rem}}
@@ -42,6 +43,7 @@ ol{{padding-left:1.4rem}} li{{margin:.6rem 0;text-wrap:pretty}}
 </style></head><body>
 <header><img src="/favicon.svg" alt="" width="64" height="64"><h1>Atchou</h1></header>
 <p class="lead">L'application pour envoyer des photos et des dessins sur le cadre de la famille.</p>
+<p class="web">Sans installer : <a href="/web/">ouvrir la version web</a></p>
 {body}
 </body></html>"""
 
