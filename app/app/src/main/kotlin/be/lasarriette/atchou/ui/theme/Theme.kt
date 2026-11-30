@@ -23,21 +23,45 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
-    primary = primaryDark,
-    primaryContainer = primaryContainerDark,
-    secondary = secondaryDark,
-    tertiary = tertiaryDark
+    primary = primaryDark, onPrimary = onPrimaryDark,
+    primaryContainer = primaryContainerDark, onPrimaryContainer = onPrimaryContainerDark,
+    secondary = secondaryDark, onSecondary = onSecondaryDark,
+    secondaryContainer = secondaryContainerDark, onSecondaryContainer = onSecondaryContainerDark,
+    tertiary = tertiaryDark, error = errorDark,
+    background = backgroundDark, onBackground = onBackgroundDark,
+    surface = surfaceDark, onSurface = onSurfaceDark,
+    surfaceVariant = surfaceVariantDark, onSurfaceVariant = onSurfaceVariantDark,
+    outline = outlineDark, outlineVariant = outlineVariantDark,
+    surfaceContainerLow = surfaceContainerLowDark, surfaceContainer = surfaceContainerDark,
+    surfaceContainerHigh = surfaceContainerHighDark,
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = primaryLight,
-    primaryContainer = primaryContainerLight,
-    secondary = secondaryLight,
-    tertiary = tertiaryLight
+    primary = primaryLight, onPrimary = onPrimaryLight,
+    primaryContainer = primaryContainerLight, onPrimaryContainer = onPrimaryContainerLight,
+    secondary = secondaryLight, onSecondary = onSecondaryLight,
+    secondaryContainer = secondaryContainerLight, onSecondaryContainer = onSecondaryContainerLight,
+    tertiary = tertiaryLight, error = errorLight,
+    background = backgroundLight, onBackground = onBackgroundLight,
+    surface = surfaceLight, onSurface = onSurfaceLight,
+    surfaceVariant = surfaceVariantLight, onSurfaceVariant = onSurfaceVariantLight,
+    outline = outlineLight, outlineVariant = outlineVariantLight,
+    surfaceContainerLow = surfaceContainerLowLight, surfaceContainer = surfaceContainerLight,
+    surfaceContainerHigh = surfaceContainerHighLight,
+)
+
+private val AtchouShapes = Shapes(
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 @Composable
@@ -59,6 +83,7 @@ fun AtchouTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
+        shapes = AtchouShapes,
         content = content
     )
 }

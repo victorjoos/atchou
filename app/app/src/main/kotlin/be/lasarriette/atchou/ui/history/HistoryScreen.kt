@@ -170,7 +170,7 @@ private fun FrameTicker(frame: FrameStatus) {
     modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 16.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Box(Modifier.size(10.dp).clip(CircleShape).background(if (frame.online) Color(0xFF2E7D32) else Color(0xFFC62828)))
+    Box(Modifier.size(10.dp).clip(CircleShape).background(if (frame.online) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error))
     Text(
       listOfNotNull(
         frame.name.takeIf { it.isNotBlank() },
