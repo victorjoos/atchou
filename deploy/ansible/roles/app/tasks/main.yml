@@ -7,6 +7,7 @@
     mode: "{{ item.mode | default('0755') }}"
   loop:
     - { path: /opt/atchou }
+    - { path: /opt/atchou/caddy-logs }
     # Matches the uid/gid of the user inside the image.
     - { path: /opt/atchou/data, owner: "10001", group: "10001", mode: "0750" }
 
