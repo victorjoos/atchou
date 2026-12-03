@@ -54,9 +54,9 @@ import be.lasarriette.atchou.data.PostEdit
 import be.lasarriette.atchou.ui.appViewModel
 import be.lasarriette.atchou.ui.overlay.DrawingState
 import be.lasarriette.atchou.ui.post.PostFields
-import be.lasarriette.atchou.ui.overlay.TextDialog
+import be.lasarriette.atchou.ui.overlay.SelectionOverlay
+import be.lasarriette.atchou.ui.overlay.drawEditor
 import be.lasarriette.atchou.ui.overlay.ToolOptions
-import be.lasarriette.atchou.ui.overlay.drawOverlay
 import be.lasarriette.atchou.ui.overlay.drawingGestures
 import coil3.compose.AsyncImage
 import coil3.network.NetworkHeaders
@@ -244,8 +244,9 @@ fun OverlayEditScreen(id: Int, onBack: () -> Unit, viewModel: PostDetailViewMode
           val left = (size.width - image.width * fit) / 2
           val top = (size.height - image.height * fit) / 2
           drawImage(image, dstOffset = IntOffset(left.toInt(), top.toInt()), dstSize = IntSize((image.width * fit).toInt(), (image.height * fit).toInt()))
-          drawOverlay(drawing.items + drawing.liveStroke(PANEL_WIDTH), { x, y -> Offset(left + x * fit, top + y * fit) }, fit)
+          drawEditor(drawing, PANEL_WIDTH, { x, y -> Offset(left + x * fit, top + y * fit) }, fit)
         }
+        SelectionOverlay(drawing, image.width, image.height)
       }
       Column(modifier = Modifier.padding(12.dp)) {
         ToolOptions(drawing, withCrop = false)
@@ -258,7 +259,6 @@ fun OverlayEditScreen(id: Int, onBack: () -> Unit, viewModel: PostDetailViewMode
           Button(enabled = !state.busy, onClick = { viewModel.save(id, PostEdit(overlay = drawing.items)) }) { Text(stringResource(R.string.history_save)) }
         }
       }
-      TextDialog(drawing, PANEL_WIDTH)
     }
   }
 }

@@ -43,10 +43,10 @@ import be.lasarriette.atchou.R
 import be.lasarriette.atchou.data.Overlay
 import be.lasarriette.atchou.data.loadForUpload
 import be.lasarriette.atchou.ui.overlay.DrawingState
-import be.lasarriette.atchou.ui.overlay.TextDialog
+import be.lasarriette.atchou.ui.overlay.SelectionOverlay
+import be.lasarriette.atchou.ui.overlay.drawEditor
 import be.lasarriette.atchou.ui.overlay.Tool
 import be.lasarriette.atchou.ui.overlay.ToolOptions
-import be.lasarriette.atchou.ui.overlay.drawOverlay
 import be.lasarriette.atchou.ui.overlay.drawingGestures
 import kotlin.math.min
 
@@ -132,7 +132,7 @@ fun CropScreen(uri: String, onBack: () -> Unit, onNext: (rotate: Int, crop: Stri
           val by = top + (cy - bh / 2) * imgH
           val boxW = bw * imgW
           val boxH = bh * imgH
-          drawOverlay(drawing.items + drawing.liveStroke(boxPixels(image)), { x, y -> Offset(left + x * fit, top + y * fit) }, fit)
+          drawEditor(drawing, boxPixels(image), { x, y -> Offset(left + x * fit, top + y * fit) }, fit)
           val dim = Color.Black.copy(alpha = 0.6f)
           drawRect(dim, Offset(0f, 0f), Size(size.width, by))
           drawRect(dim, Offset(0f, by + boxH), Size(size.width, size.height - by - boxH))
@@ -140,6 +140,7 @@ fun CropScreen(uri: String, onBack: () -> Unit, onNext: (rotate: Int, crop: Stri
           drawRect(dim, Offset(bx + boxW, by), Size(size.width - bx - boxW, boxH))
           drawRect(Color.White, Offset(bx, by), Size(boxW, boxH), style = Stroke(width = 4f))
         }
+        if (drawing.tool != Tool.CROP) SelectionOverlay(drawing, image.width, image.height)
       }
     }
 
@@ -175,6 +176,4 @@ fun CropScreen(uri: String, onBack: () -> Unit, onNext: (rotate: Int, crop: Stri
       }
     }
   }
-
-  image?.let { TextDialog(drawing, boxPixels(it)) }
 }
