@@ -124,7 +124,7 @@ class SendViewModel(app: Application) : AndroidViewModel(app) {
     val x = (centerX - cw / 2).coerceIn(0f, 1 - cw)
     val y = (centerY - ch / 2).coerceIn(0f, 1 - ch)
     return PostOptions(
-      author = s.author.trim(), showAuthor = s.showAuthor, mode = s.mode, sender = atchou.settings.senderName,
+      author = if (s.mode == "drawing") s.author.trim() else "", showAuthor = s.showAuthor && s.mode == "drawing", mode = s.mode, sender = atchou.settings.senderName,
       rotate = s.rotate,
       crop = "$x,$y,$cw,$ch", overlay = overlay,
       showOn = s.showOn, pinned = s.pinned, excludeFromRotation = s.excludeFromRotation,

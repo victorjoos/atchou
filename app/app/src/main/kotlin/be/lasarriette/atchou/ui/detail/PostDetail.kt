@@ -195,6 +195,7 @@ fun PostDetailScreen(
           onExcluded = { excluded = it },
           showOn = showOn,
           onShowOn = { showOn = it },
+          allowAuthor = post.isDrawing,
         )
         state.error?.let { Text(stringResource(R.string.detail_error), color = MaterialTheme.colorScheme.error) }
         TextButton(onClick = { confirmDelete = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {

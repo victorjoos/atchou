@@ -148,7 +148,7 @@ async function historyView() {
       pic(p.image_url, "", `Publication de ${p.sender}`),
       h("div", { class: "body" },
         h("div", {}, p.created_at.slice(0, 10), p.sender && ` · envoyé par ${p.sender}`),
-        p.author && h("div", { class: "muted small" }, `dessiné par ${p.author}`),
+        p.author && p.params?.mode === "drawing" && h("div", { class: "muted small" }, `dessiné par ${p.author}`),
         h("div", { class: "badges" }, badges)));
   }
   const reload = () => route();
@@ -191,7 +191,7 @@ async function editDialog(post, onChange) {
   const save = async () => {
     try {
       await api(`/posts/${post.id}`, { method: "PATCH", json: {
-        author: f.author.value.trim(), show_author: f.showAuthor.checked && !!f.author.value.trim(),
+        ...(post.params?.mode === "drawing" ? { author: f.author.value.trim(), show_author: f.showAuthor.checked && !!f.author.value.trim() } : {}),
         show_on: f.date.value ? (f.time.value ? `${f.date.value}T${f.time.value}` : f.date.value) : null,
         pinned: f.pinned.checked, exclude_from_rotation: f.once.checked } });
       dialog.close(); onChange();
@@ -206,8 +206,9 @@ async function editDialog(post, onChange) {
   dialog.replaceChildren(h("div", { class: "inner" },
     img,
     h("p", { class: "muted small" }, post.created_at.slice(0, 10), post.sender && ` · envoyé par ${post.sender}`),
-    h("label", {}, "Dessiné par"), f.author, h("datalist", { id: "authors" }, authors.map((a) => h("option", { value: a }))),
-    h("label", { class: "check" }, f.showAuthor, "Afficher « dessiné par » sur l’image"),
+    ...(post.params?.mode === "drawing" ? [
+      h("label", {}, "Dessiné par"), f.author, h("datalist", { id: "authors" }, authors.map((a) => h("option", { value: a }))),
+      h("label", { class: "check" }, f.showAuthor, "Afficher « dessiné par » sur l’image")] : []),
     h("label", {}, "Jour d’affichage"), h("div", { class: "row" }, f.date, f.time,
       h("button", { class: "quiet", type: "button", onclick: () => { f.date.value = ""; sync(); } }, "Effacer")),
     line,
@@ -243,7 +244,6 @@ async function upcomingView() {
 // ---------- send ----------
 const RATIO = 5 / 3;
 async function newView() {
-  const authors = await api("/authors").catch(() => []);
   const s = { file: null, bitmap: null, rot: 0, zoom: 1, cx: 0.5, cy: 0.5, rotated: null, author: "", showAuthor: false, dither: true, pinned: false, once: false, date: "", time: "" };
   const stage = h("canvas", { class: "stage", width: 800, height: 480, "aria-label": "Zone d’affichage : glissez pour cadrer" });
   const zoom = h("input", { type: "range", min: 1, max: 4, step: 0.01, value: 1, "aria-label": "Zoom" });
@@ -287,7 +287,6 @@ async function newView() {
   const form = () => {
     const fd = new FormData();
     fd.append("image", s.file); fd.append("crop", cropValue()); fd.append("rotate", s.rot);
-    fd.append("author", s.author); fd.append("show_author", s.showAuthor && !!s.author.trim());
     fd.append("mode", s.dither ? "dither" : "exact");
     return fd;
   };
@@ -324,12 +323,7 @@ async function newView() {
   stage.addEventListener("pointerup", endDrag); stage.addEventListener("pointercancel", endDrag);
   const rotate = (d) => { if (!s.bitmap) return; s.rot = (s.rot + d + 360) % 360; s.cx = s.cy = 0.5; rebuildRotated(); changed(); };
 
-  const authorIn = h("input", { list: "authors-new", autocomplete: "off", placeholder: "Prénom de l’enfant (facultatif)" });
-  const chips = h("div", { class: "chips" }, authors.slice(0, 6).map((a) => h("button", { class: "chip", type: "button", "aria-pressed": false,
-    onclick: (e) => { s.author = s.author === a ? "" : a; authorIn.value = s.author; for (const c of chips.children) c.setAttribute("aria-pressed", c.textContent === s.author); changed(); } }, a)));
-  authorIn.addEventListener("input", () => { s.author = authorIn.value; for (const c of chips.children) c.setAttribute("aria-pressed", c.textContent === s.author); showAuthorRow.hidden = !s.author.trim(); refreshPreview(); });
   const check = (label, key, after) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: s[key], onchange: (e) => { s[key] = e.target.checked; (after || refreshPreview)(); } }), label);
-  const showAuthorRow = check("Afficher « dessiné par » sur l’image", "showAuthor"); showAuthorRow.hidden = true;
   const date = h("input", { type: "date" }), time = h("input", { type: "time", disabled: true });
   const sync = () => { time.disabled = !date.value; if (!date.value) time.value = ""; s.date = date.value; s.time = time.value; line.textContent = scheduleLine(s.date, s.time); };
   date.addEventListener("input", sync); time.addEventListener("input", sync); sync();
@@ -354,7 +348,6 @@ async function newView() {
     h("p", { class: "muted small" }, "Glissez l’image pour la cadrer. Le rendu ci-dessous montre les 6 couleurs du cadre."),
     preview);
   rest.append(
-    h("label", {}, "Dessiné par"), authorIn, h("datalist", { id: "authors-new" }, authors.map((a) => h("option", { value: a }))), h("div", { style: "height:.5rem" }), chips, showAuthorRow,
     h("details", { class: "card", style: "margin-top:1rem" }, h("summary", {}, "Options"),
       h("label", {}, "Jour d’affichage"), h("div", { class: "row" }, date, time), line,
       check("Garder plus longtemps sur le cadre", "pinned", () => {}),
