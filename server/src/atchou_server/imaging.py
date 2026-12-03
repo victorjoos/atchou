@@ -95,8 +95,8 @@ def _draw_author(img: Image.Image, author: str) -> None:
     tw, th = right - left, bottom - top
     x1, y1 = margin, HEIGHT - margin - th - 2 * pad
     box = (x1, y1, x1 + tw + 2 * pad + th // 2, y1 + th + 2 * pad)
-    draw.rounded_rectangle(box, radius=(box[3] - box[1]) // 2, fill=(255, 255, 255), outline=(0, 0, 0), width=2)
-    draw.text((x1 + pad + th // 4 - left, y1 + pad - top), text, font=font, fill=(0, 0, 0))
+    draw.rounded_rectangle(box, radius=(box[3] - box[1]) // 2, fill=(0, 0, 0), outline=(255, 255, 255), width=2)
+    draw.text((x1 + pad + th // 4 - left, y1 + pad - top), text, font=font, fill=(255, 255, 255))
 
 
 COLORS = {name: rgb for name, rgb, _ in PALETTE}
