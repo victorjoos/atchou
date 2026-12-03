@@ -81,16 +81,22 @@ def _crop_to_panel(img: Image.Image, crop) -> Image.Image:
     return img.crop(box).resize((WIDTH, HEIGHT), Image.LANCZOS)
 
 
+def label_shown(params: "EditParams") -> bool:
+    """The "drawn by" label only exists on drawings, never on photos."""
+    return params.mode == "drawing" and bool(params.show_author and params.author and params.author.strip())
+
+
 def _draw_author(img: Image.Image, author: str) -> None:
     draw = ImageDraw.Draw(img)
     font = ImageFont.load_default(size=28)
     text = author.strip()
     left, top, right, bottom = draw.textbbox((0, 0), text, font=font)
-    pad, margin = 8, 12
+    pad, margin = 10, 12
     tw, th = right - left, bottom - top
     x1, y1 = margin, HEIGHT - margin - th - 2 * pad
-    draw.rectangle((x1, y1, x1 + tw + 2 * pad, y1 + th + 2 * pad), fill=(255, 255, 255))
-    draw.text((x1 + pad - left, y1 + pad - top), text, font=font, fill=(0, 0, 0))
+    box = (x1, y1, x1 + tw + 2 * pad + th // 2, y1 + th + 2 * pad)
+    draw.rounded_rectangle(box, radius=(box[3] - box[1]) // 2, fill=(255, 255, 255), outline=(0, 0, 0), width=2)
+    draw.text((x1 + pad + th // 4 - left, y1 + pad - top), text, font=font, fill=(0, 0, 0))
 
 
 COLORS = {name: rgb for name, rgb, _ in PALETTE}
@@ -195,7 +201,7 @@ def adjust(img: Image.Image, params: EditParams) -> Image.Image:
 def show(adjusted: Image.Image, params: EditParams) -> Image.Image:
     """What the app displays: the adjusted picture, with the author label if requested."""
     out = adjusted.copy()
-    if params.show_author and params.author and params.author.strip():
+    if label_shown(params):
         _draw_author(out, params.author)
     draw_overlay(out, params.overlay)
     return out
@@ -223,7 +229,7 @@ def quantize(adjusted: Image.Image, params: EditParams, measured=None) -> Image.
         dither = Image.Dither.FLOYDSTEINBERG if params.mode == "dither" else Image.Dither.NONE
         out = adjusted.quantize(palette=_palette_image(), dither=dither)
     out.putpalette(_palette_image().getpalette())  # indices are the contract; show theoretical colors
-    if params.show_author and params.author and params.author.strip():
+    if label_shown(params):
         # Draw after quantizing so the overlay stays crisp and in-palette.
         rgb = out.convert("RGB")
         _draw_author(rgb, params.author)

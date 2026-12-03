@@ -70,6 +70,7 @@ fun SendScreen(uri: String, drawing: Boolean, rotate: Int, crop: String?, overla
         onExcluded = viewModel::setExclude,
         showOn = state.showOn,
         onShowOn = viewModel::setShowOn,
+        allowAuthor = state.mode == "drawing",
         extra = {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.send_dither), modifier = Modifier.weight(1f))

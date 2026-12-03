@@ -25,7 +25,7 @@ def photo(w=1200, h=900) -> bytes:
 
 
 def test_render_uses_only_palette_colors():
-    out = imaging.render(imaging.load_image(photo()), imaging.EditParams(author="Emma", show_author=True))
+    out = imaging.render(imaging.load_image(photo()), imaging.EditParams(author="Emma", show_author=True, mode="drawing"))
     assert out.size == (800, 480)
     allowed = {rgb for _, rgb, _ in imaging.PALETTE}
     assert {c for _, c in out.convert("RGB").getcolors()} <= allowed
@@ -42,7 +42,7 @@ def test_drawing_mode_whitens_gray_paper():
 
 def test_post_lifecycle(client):
     r = client.post("/posts", files={"image": ("a.jpg", photo(), "image/jpeg")},
-                    data={"author": "Emma", "show_author": "true", "show_on": "2026-12-01"})
+                    data={"author": "Emma", "show_author": "true", "show_on": "2026-12-01", "mode": "drawing"})
     assert r.status_code == 201
     post = r.json()
     assert post["author"] == "Emma" and post["show_author"] is True
@@ -120,7 +120,7 @@ def test_overlay_is_stored_apart_rendered_in_palette_and_editable(client):
 def test_base_image_has_no_drawing_and_author_label_is_editable(client):
     stroke = {"type": "stroke", "color": "red", "width": 20, "points": [[100, 100], [700, 100]]}
     post = client.post("/posts", files={"image": ("a.jpg", photo(), "image/jpeg")},
-                       data={"overlay": json.dumps([stroke]), "author": "Emma"}).json()
+                       data={"overlay": json.dumps([stroke]), "author": "Emma", "mode": "drawing"}).json()
     pixel = lambda url: Image.open(io.BytesIO(client.get(url).content)).convert("RGB")
     assert pixel(post["image_url"]).getpixel((400, 100)) == (255, 0, 0)
     assert pixel(post["image_url"] + "?overlay=false").getpixel((400, 100)) != (255, 0, 0)
@@ -128,6 +128,14 @@ def test_base_image_has_no_drawing_and_author_label_is_editable(client):
     before = pixel(post["image_url"] + "?overlay=false")
     client.patch(f"/posts/{post['id']}", json={"author": "Léo", "show_author": True})
     assert pixel(post["image_url"] + "?overlay=false") != before  # the label follows the edited name
+
+
+def test_photos_have_no_author_label(client):
+    post = client.post("/posts", files={"image": ("a.jpg", photo(), "image/jpeg")},
+                       data={"author": "Emma", "show_author": "true"}).json()
+    assert post["author"] == "" and "Emma" not in client.get("/authors").json()
+    params = imaging.EditParams(author="Emma", show_author=True)
+    assert not imaging.label_shown(params)
 
 
 def test_shared_connection_survives_parallel_requests(tmp_path):

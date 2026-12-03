@@ -144,11 +144,11 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
         cur = conn.execute(
             "INSERT INTO posts (author, sender, show_on, pinned, exclude_from_rotation, show_author, params, overlay)"
             " VALUES (?,?,?,?,?,?,?,?)",
-            (author.strip(), sender, show_on or None, pinned, exclude_from_rotation, show_author,
+            (author.strip() if mode == "drawing" else "", sender, show_on or None, pinned, exclude_from_rotation, show_author,
              json.dumps({k: v for k, v in asdict(params).items() if k != "overlay"}), json.dumps(strokes)),
         )
         post_id = cur.lastrowid
-        if author.strip():
+        if author.strip() and mode == "drawing":
             conn.execute(
                 "INSERT INTO authors (name) VALUES (?) ON CONFLICT(name) DO UPDATE SET last_used = strftime('%Y-%m-%dT%H:%M:%SZ','now')",
                 (author.strip(),),

@@ -51,25 +51,28 @@ fun PostFields(
   showOn: String?,
   onShowOn: (String?) -> Unit,
   extra: @Composable () -> Unit = {},
+  allowAuthor: Boolean = true,
 ) {
   var pickingDate by remember { mutableStateOf(false) }
   var pickingTime by remember { mutableStateOf(false) }
   val day = showOn?.take(10)
   val time = showOn?.substringAfter('T', "")?.takeIf { it.isNotEmpty() }
 
-  OutlinedTextField(
-    value = author,
-    onValueChange = onAuthor,
-    label = { Text(stringResource(R.string.send_author)) },
-    singleLine = true,
-    modifier = Modifier.fillMaxWidth(),
-  )
-  if (authors.isNotEmpty()) {
-    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      authors.forEach { name -> FilterChip(selected = author == name, onClick = { onAuthor(name) }, label = { Text(name) }) }
+  if (allowAuthor) {
+    OutlinedTextField(
+      value = author,
+      onValueChange = onAuthor,
+      label = { Text(stringResource(R.string.send_author)) },
+      singleLine = true,
+      modifier = Modifier.fillMaxWidth(),
+    )
+    if (authors.isNotEmpty()) {
+      Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        authors.forEach { name -> FilterChip(selected = author == name, onClick = { onAuthor(name) }, label = { Text(name) }) }
+      }
     }
+    if (author.isNotBlank()) SwitchRow(stringResource(R.string.send_show_author), showAuthor, onShowAuthor)
   }
-  if (author.isNotBlank()) SwitchRow(stringResource(R.string.send_show_author), showAuthor, onShowAuthor)
 
   val summary = when {
     time != null -> stringResource(R.string.send_when_time, prettyDay(day), time)

@@ -50,7 +50,7 @@ def panel_file(data_dir: Path, conn: db.Database, post_id: int, fmt: str) -> tup
     """Return the quantized panel file ("bin" or "png") for the current calibration, plus its version."""
     measured, version = imaging.load_calibration(data_dir)
     edit = _params(conn, post_id)
-    drawn = json.dumps([edit.overlay, edit.author if edit.show_author else ""])
+    drawn = json.dumps([edit.overlay, edit.author if imaging.label_shown(edit) else ""])
     if drawn != '[[], ""]':  # a changed drawing or label changes the frame's ETag so it refetches the picture
         version += "o" + hashlib.sha1(drawn.encode()).hexdigest()[:6]
     d = data_dir / "posts" / str(post_id)

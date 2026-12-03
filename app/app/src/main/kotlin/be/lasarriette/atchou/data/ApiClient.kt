@@ -25,10 +25,16 @@ data class Post(
   @SerialName("show_author") val showAuthor: Boolean = false,
   @SerialName("image_url") val imageUrl: String,
   val overlay: List<OverlayItem> = emptyList(),
+  val params: PostParams = PostParams(),
 ) {
+  val isDrawing get() = params.mode == "drawing"
+
   /** Changes when the drawing or label does, so cached thumbnails are not stale. */
   val imageVersion get() = "$overlay$author$showAuthor".hashCode()
 }
+
+@Serializable
+data class PostParams(val mode: String = "dither")
 
 /** Fields that can be edited after posting; only the non-null ones are sent. */
 data class PostEdit(
