@@ -1,6 +1,8 @@
 package be.lasarriette.atchou.ui.overlay
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -77,4 +79,20 @@ fun DrawScope.drawOverlay(items: List<OverlayItem>, toScreen: (Float, Float) -> 
       }
     }
   }
+}
+
+fun measureTextWidth(text: Text): Float =
+  android.graphics.Paint().apply { textSize = text.size }.measureText(text.text)
+
+/** Everything the editor shows: items (minus the text being typed), live stroke and the dashed selection with its resize handle. */
+fun DrawScope.drawEditor(state: DrawingState, unit: Float, toScreen: (Float, Float) -> Offset, scale: Float) {
+  val editing = state.editing?.index
+  drawOverlay(state.items.filterIndexed { i, _ -> i != editing } + state.liveStroke(unit), toScreen, scale)
+  val b = state.selectedItem?.takeIf { state.editing == null }?.bounds(::measureTextWidth)?.atLeast(unit * 0.03f) ?: return
+  val tl = toScreen(b.left, b.top)
+  val br = toScreen(b.right, b.bottom)
+  val dash = DrawStroke(width = 3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
+  drawRect(Color.White, tl, Size(br.x - tl.x, br.y - tl.y), style = dash)
+  drawCircle(Color.White, 16f, br)
+  drawCircle(Color(0xFFFFC107), 11f, br)
 }

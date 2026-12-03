@@ -28,8 +28,8 @@
     <string name="tool_text">Texte</string>
     <string name="tool_shapes">Formes</string>
     <string name="tool_undo">Annuler</string>
-    <string name="tool_text_title">Texte à ajouter</string>
-    <string name="tool_text_add">Ajouter</string>
+    <string name="tool_edit">Modifier</string>
+    <string name="tool_delete">Supprimer</string>
     <string name="send_rotate">Pivoter</string>
     <string name="send_pinned">Garder plus longtemps sur le cadre</string>
     <string name="send_exclude">Ne l’afficher qu’une fois</string>
