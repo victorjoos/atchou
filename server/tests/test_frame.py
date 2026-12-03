@@ -64,6 +64,7 @@ def make_client(tmp_path):
     client = TestClient(app)
     token = frame.add_device(db.connect(tmp_path / "atchou.sqlite"), "salon")
     client.headers["Authorization"] = f"Bearer {token}"
+    client.stamp = (tmp_path / "atchou.sqlite", lambda: clock["now"])
     return client, clock
 
 
@@ -72,6 +73,11 @@ def upload(client, color, **data):
     Image.new("RGB", (100, 60), color).save(buf, format="PNG")
     r = client.post("/posts", files={"image": ("a.png", buf.getvalue(), "image/png")}, data=data)
     assert r.status_code == 201
+    # created_at defaults to the real time; pin it relative to the fake clock so tests do not depend on today's date
+    path, now = client.stamp
+    conn = db.connect(path)
+    conn.execute("UPDATE posts SET created_at = ? WHERE id = ?", ((now() - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ"), r.json()["id"]))
+    conn.commit()
     return r.json()["id"]
 
 
@@ -159,6 +165,7 @@ def test_frame_rotation_turns_the_image_and_changes_the_etag(tmp_path):
     turned_app = create_app(tmp_path / "b", config=replace(Config(), frame_rotation=180),
                             now_fn=lambda: local(2026, 12, 3, 10), rng=random.Random(1))
     turned = TestClient(turned_app)
+    turned.stamp = (tmp_path / "b" / "atchou.sqlite", lambda: local(2026, 12, 3, 10))
     turned.headers["Authorization"] = "Bearer " + frame.add_device(db.connect(tmp_path / "b" / "atchou.sqlite"), "salon")
     for c in (upright, turned):
         upload(c, (255, 0, 0))
