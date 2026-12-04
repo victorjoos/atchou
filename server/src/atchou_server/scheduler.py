@@ -33,10 +33,18 @@ def effective_day(post: dict, cfg: Config) -> date:
     return parse_utc(post["created_at"]).astimezone(cfg.tz).date()
 
 
-def next_slot(after: datetime, cfg: Config) -> datetime:
-    """First default rotation slot strictly after [after]."""
+def claimed_days(posts: list[dict]) -> set[date]:
+    """Days a post was explicitly given: the default slots of those days belong to those posts."""
+    return {date.fromisoformat(p["show_on"][:10]) for p in posts if p.get("show_on")}
+
+
+def next_slot(after: datetime, cfg: Config, skip: set[date] = frozenset()) -> datetime:
+    """First default rotation slot strictly after [after], ignoring the days in [skip]."""
     day = after.astimezone(cfg.tz).date()
     while True:
+        if day in skip:
+            day += timedelta(days=1)
+            continue
         for s in sorted(cfg.slots):
             slot = _at(day, s, cfg)
             if slot > after:
@@ -45,11 +53,12 @@ def next_slot(after: datetime, cfg: Config) -> datetime:
 
 
 def planned(posts: list[dict], cfg: Config) -> dict[int, datetime]:
-    """When each post is meant to appear, independent of the current time.
+    """When each post is meant to appear, independent of the current time. Priority:
 
-    - An exact time (`show_on` with a time) is used as is.
-    - A day only: the posts of that day share the display window in equal parts.
-    - No date: the default rotation slots, one post per slot, in posting order.
+    1. An exact time (`show_on` with a time) is used as is.
+    2. A day only: on its day, the default slots if no other post of that day has a time and they are
+       not more than the slots; otherwise spread evenly over the display window, around the exact times.
+    3. No date: the first default slot not on a day claimed by a dated post, one post per slot.
     """
     out: dict[int, datetime] = {}
     by_day: dict[date, list[dict]] = {}
@@ -61,14 +70,31 @@ def planned(posts: list[dict], cfg: Config) -> dict[int, datetime]:
             by_day.setdefault(date.fromisoformat(p["show_on"]), []).append(p)
         else:
             free.append(p)
+    exact_by_day: dict[date, list[datetime]] = {}
+    for p in posts:
+        if has_exact_time(p):
+            exact_by_day.setdefault(date.fromisoformat(p["show_on"][:10]), []).append(out[p["id"]])
+    slots = sorted(cfg.slots)
     for day, group in by_day.items():
+        group = sorted(group, key=lambda p: p["id"])
         start, end = _at(day, cfg.window_start, cfg), _at(day, cfg.window_end, cfg)
-        for i, p in enumerate(sorted(group, key=lambda p: p["id"])):
-            out[p["id"]] = start + (end - start) * (i + 0.5) / len(group)
-    last = None
+        anchors = sorted(exact_by_day.get(day, []))
+        if not anchors and len(group) <= len(slots):
+            for p, s in zip(group, slots):
+                out[p["id"]] = _at(day, s, cfg)
+        elif not anchors:
+            for i, p in enumerate(group):
+                out[p["id"]] = start + (end - start) * (i + 0.5) / len(group)
+        else:
+            points = sorted([start, end] + anchors)
+            for p in group:  # largest gap between the times already taken gets the next post
+                lo, hi = max(zip(points, points[1:]), key=lambda g: g[1] - g[0])
+                out[p["id"]] = lo + (hi - lo) / 2
+                points = sorted(points + [out[p["id"]]])
+    skip, last = claimed_days(posts), None
     for p in sorted(free, key=lambda p: p["id"]):
         after = parse_utc(p["created_at"])
-        slot = next_slot(max(after, last) if last else after, cfg)
+        slot = next_slot(max(after, last) if last else after, cfg, skip)
         out[p["id"]], last = slot, slot
     return out
 
@@ -99,7 +125,7 @@ def _at(day: date, t, cfg: Config) -> datetime:
 
 def next_wake(now: datetime, posts: list[dict], cfg: Config) -> datetime:
     """When the frame should wake next, clamped to [min_wake, max_wake] from now."""
-    candidates = [next_slot(now, cfg)]
+    candidates = [next_slot(now, cfg, claimed_days(posts))]
 
     if queued(posts, now, cfg):  # overdue posts left over: come back soon, inside the window
         busy = now + timedelta(minutes=cfg.busy_interval_min)

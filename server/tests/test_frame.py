@@ -41,8 +41,16 @@ def test_queue_is_oldest_first_and_carries_over():
 def test_day_is_split_equally_and_exact_time_is_used():
     day = [post(i, local(2026, 12, 3, 9), show_on="2026-12-05") for i in (1, 2)]
     when = scheduler.planned(day + [post(3, local(2026, 12, 3, 9), show_on="2026-12-05T18:30")], CFG)
-    assert when[1] == local(2026, 12, 5, 10) and when[2] == local(2026, 12, 5, 18)
     assert when[3] == local(2026, 12, 5, 18, 30)
+    assert when[1] == local(2026, 12, 5, 12, 15) and local(2026, 12, 5, 6) < when[2] < when[3]
+
+
+def test_day_only_uses_default_slots_and_bumps_undated():
+    dated = [post(1, local(2026, 12, 3, 9), show_on="2026-12-04"), post(2, local(2026, 12, 3, 9), show_on="2026-12-04")]
+    free = post(3, local(2026, 12, 3, 16))
+    when = scheduler.planned(dated + [free], CFG)
+    assert when[1] == local(2026, 12, 4, 6) and when[2] == local(2026, 12, 4, 15)
+    assert when[3] == local(2026, 12, 5, 6)  # 4 Dec belongs to the dated posts
 
 
 def test_next_wake_quiet_busy_scheduled_and_clamped():
