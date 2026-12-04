@@ -129,8 +129,9 @@ private fun CameraContent(onImage: (String, Boolean) -> Unit, onGallery: () -> U
 
   // ML Kit's scanner detects the sheet, lets the user adjust the corners and returns a flattened, contrast-enhanced image.
   val scanLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-    GmsDocumentScanningResult.fromActivityResultIntent(result.data)
-      ?.pages?.firstOrNull()?.imageUri?.let { onImage(it.toString(), true) }
+    val uri = GmsDocumentScanningResult.fromActivityResultIntent(result.data)
+      ?.pages?.firstOrNull()?.imageUri
+    if (uri != null) onImage(uri.toString(), true) else drawingMode = false
   }
   val scan = {
     val activity = context as Activity
@@ -232,7 +233,11 @@ private fun CameraContent(onImage: (String, Boolean) -> Unit, onGallery: () -> U
           TextButton(onClick = { drawingMode = false }) {
             Text(stringResource(R.string.camera_mode_photo), color = if (drawingMode) Color.LightGray else Color.Yellow)
           }
-          TextButton(onClick = { drawingMode = true }) {
+          TextButton(onClick = {
+            drawingMode = true
+            error = null
+            scan()
+          }) {
             Text(stringResource(R.string.camera_mode_drawing), color = if (drawingMode) Color.Yellow else Color.LightGray)
           }
         }
