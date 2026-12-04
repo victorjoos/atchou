@@ -66,12 +66,19 @@ def test_preview_and_validation(client):
     assert client.post("/posts", files=f, data={"show_on": "bad"}).status_code == 422
 
 
-def test_s_curve_deepens_shadows_and_lifts_highlights():
+def test_tone_map_s_curve_and_saturation():
     img = Image.new("RGB", (4, 1))
     img.putdata([(0, 0, 0), (64, 64, 64), (128, 128, 128), (192, 192, 192)])
-    assert imaging.s_curve(img, 0) is img
-    out = list(imaging.s_curve(img, 6).getdata())
+    assert imaging.tone_map(img, imaging.Tone()) is img
+    out = list(imaging.tone_map(img, imaging.Tone(strength=0.6)).get_flattened_data())
     assert out[0] == (0, 0, 0) and out[1][0] < 64 and abs(out[2][0] - 128) <= 1 and out[3][0] > 192
+    # Highlight compress softens the curve's lift at the top; a shadow boost lifts darks.
+    soft = imaging.tone_map(img, imaging.Tone(strength=0.6, highlight_compress=2)).get_flattened_data()[3]
+    assert soft[0] < out[3][0]
+    lifted = imaging.tone_map(img, imaging.Tone(shadow_boost=1)).get_flattened_data()[1]
+    assert lifted[0] > 64
+    red = Image.new("RGB", (1, 1), (200, 100, 100))
+    assert imaging.tone_map(red, imaging.Tone(saturation=1.5)).getpixel((0, 0))[0] > 200
 
 
 def test_calibrated_palette_is_applied_and_cached(tmp_path):
