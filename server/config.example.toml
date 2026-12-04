@@ -19,4 +19,9 @@ decay_half_life_days = 365  # chance of being in a new rotation cycle halves eve
 
 [frame]
 rotation = 0  # 180 if the frame hangs upside-down
-s_curve = 0.0  # S-curve tone mapping of photos on the panel: 0 = off, 4-8 = gentle to strong contrast
+# Tone mapping of photos on the panel (all optional; the defaults change nothing)
+s_curve = 0.0                    # S-curve strength: 0 = off, 0.5 = moderate, 1 = strong
+s_curve_midpoint = 0.5           # where shadows end and highlights begin
+s_curve_shadow_boost = 0.0       # lift dark tones, 0..1
+s_curve_highlight_compress = 0.0 # higher = keep more detail in highlights (less contrast at the top)
+saturation = 1.0                 # 1.2 offsets the muted panel colors

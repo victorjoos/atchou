@@ -7,6 +7,8 @@ from datetime import time
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from . import imaging
+
 
 def _time(value: str) -> time:
     h, _, m = value.strip().partition(":")
@@ -43,8 +45,17 @@ class Config:
     decay_half_life_days: float = 365.0
     # Turn what is sent to the frame (0 or 180) to match how it hangs; the app previews stay upright.
     frame_rotation: int = 0
-    # S-curve tone mapping of photos sent to the frame: 0 = off, ~4-8 = gentle to strong contrast around mid-gray.
-    s_curve: float = 0.0
+    # Tone mapping of photos sent to the frame (see imaging.Tone); the defaults change nothing.
+    s_curve: float = 0.0  # strength, 0..1
+    s_curve_midpoint: float = 0.5
+    s_curve_shadow_boost: float = 0.0
+    s_curve_highlight_compress: float = 0.0
+    saturation: float = 1.0
+
+    @property
+    def tone(self) -> imaging.Tone:
+        return imaging.Tone(self.s_curve, self.s_curve_midpoint, self.s_curve_shadow_boost,
+                            self.s_curve_highlight_compress, self.saturation)
 
     @property
     def tz(self) -> ZoneInfo:
@@ -87,5 +98,8 @@ class Config:
             max_wake_min=int(pick("ATCHOU_MAX_WAKE_MIN", sched.get("max_wake_min"), d.max_wake_min)),
             decay_half_life_days=float(pick("ATCHOU_DECAY_HALF_LIFE_DAYS", sched.get("decay_half_life_days"), d.decay_half_life_days)),
             frame_rotation=int(pick("ATCHOU_FRAME_ROTATION", raw.get("frame", {}).get("rotation"), d.frame_rotation)),
-            s_curve=float(pick("ATCHOU_S_CURVE", raw.get("frame", {}).get("s_curve"), d.s_curve)),
+            **{
+                key: float(pick(f"ATCHOU_{key.upper()}", raw.get("frame", {}).get(key), getattr(d, key)))
+                for key in ("s_curve", "s_curve_midpoint", "s_curve_shadow_boost", "s_curve_highlight_compress", "saturation")
+            },
         )

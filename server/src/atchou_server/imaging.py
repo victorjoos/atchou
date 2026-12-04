@@ -215,29 +215,59 @@ def _compress_to_panel_range(img: Image.Image, measured) -> Image.Image:
     return Image.fromarray(np.rint(black + arr * (white - black)).astype(np.uint8), "RGB")
 
 
-def s_curve(img: Image.Image, strength: float) -> Image.Image:
-    """Logistic S-curve on luminance (0 = off): deepens shadows and lifts highlights, fixing 0 and 1."""
-    if strength <= 0:
+@dataclass(frozen=True)
+class Tone:
+    """Tone mapping of photos before dithering. The defaults leave the image untouched."""
+
+    strength: float = 0.0  # 0 = linear, 1 = strong S-curve
+    midpoint: float = 0.5  # where shadows end and highlights begin (0..1)
+    shadow_boost: float = 0.0  # lifts dark tones (0..1)
+    highlight_compress: float = 0.0  # higher = flatter top of the curve is avoided, so highlights keep detail
+    saturation: float = 1.0  # chroma multiplier, to offset the muted panel colors
+
+    @property
+    def active(self) -> bool:
+        return self != Tone()
+
+    def key(self) -> str:
+        """Short stable id, part of the panel file version."""
+        return hashlib.sha1(repr(self).encode()).hexdigest()[:6]
+
+
+def _tone_curve(y: np.ndarray, t: Tone) -> np.ndarray:
+    """Luminance 0..1 -> 0..1. Power curves meet at the midpoint (S shape); 0, midpoint and 1 stay fixed."""
+    m = min(max(t.midpoint, 0.05), 0.95)
+    p_low = 1 + 2 * max(t.strength, 0.0)
+    p_high = 1 + (p_low - 1) / (1 + max(t.highlight_compress, 0.0))
+    low = m * (np.clip(y, 0, m) / m) ** p_low
+    high = 1 - (1 - m) * (np.clip(1 - y, 0, 1 - m) / (1 - m)) ** p_high
+    out = np.where(y <= m, low, high)
+    return out + max(t.shadow_boost, 0.0) * out * (1 - out) ** 2
+
+
+def tone_map(img: Image.Image, t: Tone) -> Image.Image:
+    if not t.active:
         return img
     arr = np.asarray(img, dtype=np.float32) / 255.0
-    luma = arr @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
-    sig = lambda x: 1 / (1 + np.exp(-strength * (x - 0.5)))
-    lo, hi = sig(np.float32(0)), sig(np.float32(1))
-    mapped = (sig(luma) - lo) / (hi - lo)
-    out = arr * (mapped / np.maximum(luma, 1e-4))[..., None]
-    return Image.fromarray(np.rint(np.clip(out, 0, 1) * 255).astype(np.uint8), "RGB")
+    weights = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    luma = arr @ weights
+    arr = arr * (_tone_curve(luma, t) / np.maximum(luma, 1e-4))[..., None]
+    if t.saturation != 1.0:
+        gray = (arr @ weights)[..., None]
+        arr = gray + (arr - gray) * t.saturation
+    return Image.fromarray(np.rint(np.clip(arr, 0, 1) * 255).astype(np.uint8), "RGB")
 
 
-def quantize(adjusted: Image.Image, params: EditParams, measured=None, curve: float = 0.0) -> Image.Image:
+def quantize(adjusted: Image.Image, params: EditParams, measured=None, tone: Tone = Tone()) -> Image.Image:
     """Return an 800x480 'P' image whose indices follow PALETTE.
 
     With a measured palette, photos are dithered against the colors the panel really
     shows, so error diffusion matches the output. "exact" and "drawing" keep the
     theoretical palette because their pixels are meant to be palette colors already.
-    `curve` is the S-curve strength, applied to photos ("dither" mode) only.
+    `tone` is applied to photos ("dither" mode) only.
     """
     if params.mode == "dither":
-        adjusted = s_curve(adjusted, curve)
+        adjusted = tone_map(adjusted, tone)
     if measured and params.mode == "dither":
         img = _compress_to_panel_range(adjusted, measured)
         out = img.quantize(palette=_palette_image(measured), dither=Image.Dither.FLOYDSTEINBERG)
