@@ -46,18 +46,20 @@ def shown_png(data_dir: Path, conn: db.Database, post_id: int, overlay: bool = T
     return path
 
 
-def panel_file(data_dir: Path, conn: db.Database, post_id: int, fmt: str) -> tuple[Path, str]:
+def panel_file(data_dir: Path, conn: db.Database, post_id: int, fmt: str, curve: float = 0.0) -> tuple[Path, str]:
     """Return the quantized panel file ("bin" or "png") for the current calibration, plus its version."""
     measured, version = imaging.load_calibration(data_dir)
     edit = _params(conn, post_id)
     drawn = json.dumps([edit.overlay, edit.author if imaging.label_shown(edit) else ""])
     if drawn != '[[], ""]':  # a changed drawing or label changes the frame's ETag so it refetches the picture
         version += "o" + hashlib.sha1(drawn.encode()).hexdigest()[:6]
+    if curve > 0:
+        version += f"s{curve:g}"  # a new strength changes the ETag so the frame refetches
     d = data_dir / "posts" / str(post_id)
     path = d / f"panel-{version}.{fmt}"
     if not path.exists():
         params = _params(conn, post_id)
-        out = imaging.quantize(adjusted_image(data_dir, conn, post_id), params, measured)
+        out = imaging.quantize(adjusted_image(data_dir, conn, post_id), params, measured, curve)
         for stale in d.glob("panel-*"):
             stale.unlink(missing_ok=True)
         _write_atomic(d / f"panel-{version}.bin", imaging.to_panel_buffer(out))

@@ -114,10 +114,10 @@ def make_router(
         if post_id is None:
             return Response(status_code=204, headers=headers)
 
-        path, version = panels.panel_file(data_dir, conn, post_id, format)
+        path, version = panels.panel_file(data_dir, conn, post_id, format, cfg.s_curve)
         etag = f"{post_id}-{format}-{version}"
         if pct is not None and 0 <= pct < lowbatt.BADGE_BELOW:
-            png, _ = panels.panel_file(data_dir, conn, post_id, "png")
+            png, _ = panels.panel_file(data_dir, conn, post_id, "png", cfg.s_curve)
             return respond(request, format, lambda: lowbatt.apply(png, format, pct), etag + "-low", headers)
         return respond(request, format, path, etag, headers)
 
