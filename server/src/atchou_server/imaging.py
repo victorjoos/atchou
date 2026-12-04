@@ -215,13 +215,29 @@ def _compress_to_panel_range(img: Image.Image, measured) -> Image.Image:
     return Image.fromarray(np.rint(black + arr * (white - black)).astype(np.uint8), "RGB")
 
 
-def quantize(adjusted: Image.Image, params: EditParams, measured=None) -> Image.Image:
+def s_curve(img: Image.Image, strength: float) -> Image.Image:
+    """Logistic S-curve on luminance (0 = off): deepens shadows and lifts highlights, fixing 0 and 1."""
+    if strength <= 0:
+        return img
+    arr = np.asarray(img, dtype=np.float32) / 255.0
+    luma = arr @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    sig = lambda x: 1 / (1 + np.exp(-strength * (x - 0.5)))
+    lo, hi = sig(np.float32(0)), sig(np.float32(1))
+    mapped = (sig(luma) - lo) / (hi - lo)
+    out = arr * (mapped / np.maximum(luma, 1e-4))[..., None]
+    return Image.fromarray(np.rint(np.clip(out, 0, 1) * 255).astype(np.uint8), "RGB")
+
+
+def quantize(adjusted: Image.Image, params: EditParams, measured=None, curve: float = 0.0) -> Image.Image:
     """Return an 800x480 'P' image whose indices follow PALETTE.
 
     With a measured palette, photos are dithered against the colors the panel really
     shows, so error diffusion matches the output. "exact" and "drawing" keep the
     theoretical palette because their pixels are meant to be palette colors already.
+    `curve` is the S-curve strength, applied to photos ("dither" mode) only.
     """
+    if params.mode == "dither":
+        adjusted = s_curve(adjusted, curve)
     if measured and params.mode == "dither":
         img = _compress_to_panel_range(adjusted, measured)
         out = img.quantize(palette=_palette_image(measured), dither=Image.Dither.FLOYDSTEINBERG)

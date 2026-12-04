@@ -66,6 +66,14 @@ def test_preview_and_validation(client):
     assert client.post("/posts", files=f, data={"show_on": "bad"}).status_code == 422
 
 
+def test_s_curve_deepens_shadows_and_lifts_highlights():
+    img = Image.new("RGB", (4, 1))
+    img.putdata([(0, 0, 0), (64, 64, 64), (128, 128, 128), (192, 192, 192)])
+    assert imaging.s_curve(img, 0) is img
+    out = list(imaging.s_curve(img, 6).getdata())
+    assert out[0] == (0, 0, 0) and out[1][0] < 64 and abs(out[2][0] - 128) <= 1 and out[3][0] > 192
+
+
 def test_calibrated_palette_is_applied_and_cached(tmp_path):
     import json
     from atchou_server import calibration, panels

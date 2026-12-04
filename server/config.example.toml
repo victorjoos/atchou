@@ -19,3 +19,4 @@ decay_half_life_days = 365  # chance of being in a new rotation cycle halves eve
 
 [frame]
 rotation = 0  # 180 if the frame hangs upside-down
+s_curve = 0.0  # S-curve tone mapping of photos on the panel: 0 = off, 4-8 = gentle to strong contrast
