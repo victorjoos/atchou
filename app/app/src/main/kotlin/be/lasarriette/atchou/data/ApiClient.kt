@@ -49,6 +49,7 @@ data class PostEdit(
 
 @Serializable
 data class FrameStatus(
+  val id: Int = 0,
   val name: String = "",
   @SerialName("last_seen") val lastSeen: String? = null,
   @SerialName("battery_pct") val batteryPct: Double? = null,
@@ -181,8 +182,8 @@ class ApiClient(
     return b.build()
   }
 
-  suspend fun listPosts(): List<Post> = withContext(Dispatchers.IO) {
-    execute(Request.Builder().url(url("/posts")).build()).use {
+  suspend fun listPosts(frame: Int? = null): List<Post> = withContext(Dispatchers.IO) {
+    execute(Request.Builder().url(url(if (frame != null) "/posts?frame=$frame" else "/posts")).build()).use {
       json.decodeFromString(it.body!!.string())
     }
   }
@@ -203,8 +204,8 @@ class ApiClient(
     execute(Request.Builder().url(url("/posts/$id")).patch(body).build()).use { json.decodeFromString(it.body!!.string()) }
   }
 
-  suspend fun schedule(days: Int = 7): Schedule = withContext(Dispatchers.IO) {
-    execute(Request.Builder().url(url("/schedule?days=$days")).build()).use { json.decodeFromString(it.body!!.string()) }
+  suspend fun schedule(days: Int = 7, frame: Int? = null): Schedule = withContext(Dispatchers.IO) {
+    execute(Request.Builder().url(url("/schedule?days=$days" + (frame?.let { "&frame=$it" } ?: ""))).build()).use { json.decodeFromString(it.body!!.string()) }
   }
 
   suspend fun frameStatus(): List<FrameStatus> = withContext(Dispatchers.IO) {
