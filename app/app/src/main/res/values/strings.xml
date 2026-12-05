@@ -31,6 +31,7 @@
     <string name="tool_edit">Modifier</string>
     <string name="tool_delete">Supprimer</string>
     <string name="send_rotate">Pivoter</string>
+    <string name="send_frames">Cadres</string>
     <string name="send_pinned">Garder plus longtemps sur le cadre</string>
     <string name="send_exclude">Ne l’afficher qu’une fois</string>
     <string name="send_show_on">Jour</string>

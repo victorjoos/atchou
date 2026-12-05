@@ -77,7 +77,12 @@ data class PostOptions(
   val crop: String? = null,
   /** Drawing JSON (see [Overlay]) in panel pixels, drawn by the server on top of the picture. */
   val overlay: String = "[]",
+  /** Frame ids to send to; null means all the frames the user may see. */
+  val frames: List<Int>? = null,
 )
+
+@Serializable
+data class Frame(val id: Int, val name: String)
 
 @Serializable
 data class AuthConfig(
@@ -171,6 +176,7 @@ class ApiClient(
         .addFormDataPart("pinned", o.pinned.toString())
         .addFormDataPart("exclude_from_rotation", o.excludeFromRotation.toString())
       o.showOn?.let { b.addFormDataPart("show_on", it) }
+      o.frames?.let { b.addFormDataPart("frames", it.joinToString(",", "[", "]")) }
     }
     return b.build()
   }
@@ -203,6 +209,12 @@ class ApiClient(
 
   suspend fun frameStatus(): List<FrameStatus> = withContext(Dispatchers.IO) {
     execute(Request.Builder().url(url("/frame-status")).build()).use { json.decodeFromString(it.body!!.string()) }
+  }
+
+  suspend fun frames(): List<Frame> = withContext(Dispatchers.IO) {
+    execute(Request.Builder().url(url("/frames")).build()).use {
+      json.decodeFromString(it.body!!.string())
+    }
   }
 
   suspend fun authors(): List<String> = withContext(Dispatchers.IO) {

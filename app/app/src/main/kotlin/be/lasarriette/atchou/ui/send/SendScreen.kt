@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -75,6 +76,15 @@ fun SendScreen(uri: String, drawing: Boolean, rotate: Int, crop: String?, overla
           Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.send_dither), modifier = Modifier.weight(1f))
             Switch(checked = state.mode == "dither", onCheckedChange = { viewModel.setDither(it) })
+          }
+          if (state.frames.size > 1) {
+            Text(stringResource(R.string.send_frames))
+            state.frames.forEach { f ->
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = f.id in state.selectedFrames, onCheckedChange = { viewModel.toggleFrame(f.id) })
+                Text(f.name)
+              }
+            }
           }
         },
       )

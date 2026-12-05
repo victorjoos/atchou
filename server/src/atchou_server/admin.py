@@ -11,7 +11,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
-from . import db
+from . import access, db
 from . import frame
 from .config import Config, _time
 
@@ -87,6 +87,10 @@ class NewDevice(BaseModel):
     name: str
 
 
+class DeviceUsers(BaseModel):
+    emails: list[str]
+
+
 def _dir_size(path: Path) -> int:
     return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
 
@@ -140,6 +144,9 @@ def make_router(conn: db.Database, cfg: Config, data_dir: Path, require_user, no
     def overview():
         devices = [dict(r) for r in conn.execute(
             "SELECT id, name, created_at, last_seen, battery_pct, battery_mv, expected_wake, current_post_id FROM devices ORDER BY id")]
+        for d in devices:
+            d["users"] = [r["email"] for r in conn.execute(
+                "SELECT email FROM device_users WHERE device_id = ? ORDER BY email", (d["id"],))]
         by_sender = [dict(r) for r in conn.execute(
             "SELECT CASE WHEN sender = '' THEN '—' ELSE sender END AS sender, COUNT(*) AS n FROM posts GROUP BY 1 ORDER BY n DESC")]
         count = lambda where="1": conn.execute(f"SELECT COUNT(*) FROM posts WHERE {where}").fetchone()[0]  # noqa: E731
@@ -168,10 +175,26 @@ def make_router(conn: db.Database, cfg: Config, data_dir: Path, require_user, no
         row = conn.execute("SELECT id FROM devices WHERE token_hash = ?", (frame.hash_token(token),)).fetchone()
         return {"id": row["id"], "name": name, "token": token}
 
+    @router.put("/devices/{device_id}/users", dependencies=[Depends(require_admin)])
+    def set_device_users(device_id: int, body: DeviceUsers):
+        """Who sees this frame (and its pictures). Users assigned to no frame at all see every frame."""
+        if conn.execute("SELECT 1 FROM devices WHERE id = ?", (device_id,)).fetchone() is None:
+            raise HTTPException(404, "cadre introuvable")
+        emails = list(dict.fromkeys(e.strip().lower() for e in body.emails if e.strip()))
+        if any("@" not in e for e in emails):
+            raise HTTPException(422, "adresse e-mail invalide")
+        conn.execute("DELETE FROM device_users WHERE device_id = ?", (device_id,))
+        for e in emails:
+            conn.execute("INSERT INTO device_users (device_id, email) VALUES (?, ?)", (device_id, e))
+        conn.commit()
+        return {"id": device_id, "users": sorted(emails)}
+
     @router.delete("/devices/{device_id}", status_code=204, dependencies=[Depends(require_admin)])
     def revoke_device(device_id: int):
         if conn.execute("DELETE FROM devices WHERE id = ?", (device_id,)).rowcount == 0:
             raise HTTPException(404, "cadre introuvable")
+        for table in ("device_users", "device_rotation", "post_shown"):
+            conn.execute(f"DELETE FROM {table} WHERE device_id = ?", (device_id,))
         conn.commit()
 
     @router.put("/settings", dependencies=[Depends(require_admin)])

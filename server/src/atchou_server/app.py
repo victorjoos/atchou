@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from PIL import UnidentifiedImageError
 from pydantic import BaseModel
 
-from . import admin, scheduler, schedule as schedule_api, appdist, auth, db, frame, imaging, panels
+from . import access, admin, scheduler, schedule as schedule_api, appdist, auth, db, frame, imaging, panels
 from .config import Config
 
 class PostUpdate(BaseModel):
@@ -21,6 +21,7 @@ class PostUpdate(BaseModel):
     exclude_from_rotation: bool | None = None
     overlay: list | None = None
     show_author: bool | None = None
+    frames: list[int] | None = None
 
 
 def _parse_crop(crop: str | None):
@@ -86,14 +87,35 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
             d[k] = bool(d[k])
         d["params"] = json.loads(d["params"])
         d["overlay"] = json.loads(d["overlay"])
+        d["frames"] = access.parse_frames(d["frames"])
         d["image_url"] = f"/posts/{d['id']}/image"
         return d
 
-    def get_row(post_id: int):
+    def get_row(post_id: int, user=None):
         row = conn.execute("SELECT * FROM posts WHERE id = ?", (post_id,)).fetchone()
-        if row is None:
+        if row is None or not access.post_visible(row, access.user_frame_ids(conn, cfg, user)):
             raise HTTPException(404, "publication introuvable")
         return row
+
+    @app.get("/frames")
+    def frames(user=Depends(require_user)):
+        """The frames the signed-in user may send to."""
+        allowed = access.user_frame_ids(conn, cfg, user)
+        return [{"id": r["id"], "name": r["name"]} for r in conn.execute("SELECT id, name FROM devices ORDER BY id") if r["id"] in allowed]
+
+    def _targets(user, chosen) -> str | None:
+        """[chosen]: JSON list of frame ids or a list; empty means all the user's frames."""
+        if isinstance(chosen, str):
+            try:
+                chosen = json.loads(chosen) if chosen.strip() else []
+                if not isinstance(chosen, list):
+                    raise ValueError
+            except ValueError:
+                raise HTTPException(422, "frames doit être une liste d’identifiants de cadres")
+        try:
+            return access.targets(conn, access.user_frame_ids(conn, cfg, user), chosen)
+        except (ValueError, TypeError) as e:
+            raise HTTPException(422, str(e))
 
     @app.post("/preview", dependencies=[Depends(require_user)])
     async def preview(
@@ -127,6 +149,7 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
         show_author: bool = Form(False),
         mode: str = Form("dither"),
         overlay: str = Form("[]"),
+        frames: str | None = Form(None),
         user=Depends(require_user),
     ):
         # The sender is the signed-in account's first name; `author` is the child who made it ("drawn by").
@@ -134,6 +157,7 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
             sender = user["name"]
         sender = sender.split()[0] if sender.split() else ""
         strokes = _overlay(overlay)
+        target = _targets(user, frames)
         if show_on:
             if not scheduler.valid_show_on(show_on):
                 raise HTTPException(422, "show_on doit être au format AAAA-MM-JJ ou AAAA-MM-JJTHH:MM")
@@ -142,10 +166,10 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
         imaging.adjust(_load(original), params)  # reject unusable images before saving anything
 
         cur = conn.execute(
-            "INSERT INTO posts (author, sender, show_on, pinned, exclude_from_rotation, show_author, params, overlay)"
-            " VALUES (?,?,?,?,?,?,?,?)",
+            "INSERT INTO posts (author, sender, show_on, pinned, exclude_from_rotation, show_author, params, overlay, frames)"
+            " VALUES (?,?,?,?,?,?,?,?,?)",
             (author.strip() if mode == "drawing" else "", sender, show_on or None, pinned, exclude_from_rotation, show_author,
-             json.dumps({k: v for k, v in asdict(params).items() if k != "overlay"}), json.dumps(strokes)),
+             json.dumps({k: v for k, v in asdict(params).items() if k != "overlay"}), json.dumps(strokes), target),
         )
         post_id = cur.lastrowid
         if author.strip() and mode == "drawing":
@@ -160,24 +184,27 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
         (d / "original").write_bytes(original)
         return row_to_dict(get_row(post_id))
 
-    @app.get("/posts", dependencies=[Depends(require_user)])
-    def list_posts():
+    @app.get("/posts")
+    def list_posts(user=Depends(require_user)):
+        allowed = access.user_frame_ids(conn, cfg, user)
         rows = conn.execute("SELECT * FROM posts ORDER BY id DESC").fetchall()
-        return [row_to_dict(r) for r in rows]
+        return [row_to_dict(r) for r in rows if access.post_visible(r, allowed)]
 
-    @app.get("/posts/{post_id}", dependencies=[Depends(require_user)])
-    def get_post(post_id: int):
-        return row_to_dict(get_row(post_id))
+    @app.get("/posts/{post_id}")
+    def get_post(post_id: int, user=Depends(require_user)):
+        return row_to_dict(get_row(post_id, user))
 
-    @app.get("/posts/{post_id}/image", dependencies=[Depends(require_user)])
-    def get_image(post_id: int, overlay: bool = True):
-        get_row(post_id)
+    @app.get("/posts/{post_id}/image")
+    def get_image(post_id: int, overlay: bool = True, user=Depends(require_user)):
+        get_row(post_id, user)
         return FileResponse(panels.shown_png(data_dir, conn, post_id, overlay), media_type="image/png")
 
-    @app.patch("/posts/{post_id}", dependencies=[Depends(require_user)])
-    def update_post(post_id: int, body: PostUpdate):
-        get_row(post_id)
+    @app.patch("/posts/{post_id}")
+    def update_post(post_id: int, body: PostUpdate, user=Depends(require_user)):
+        get_row(post_id, user)
         fields = body.model_dump(exclude_unset=True)
+        if "frames" in fields:
+            fields["frames"] = _targets(user, fields["frames"])
         if "overlay" in fields:
             fields["overlay"] = json.dumps(_overlay(fields["overlay"]))
         if "show_on" in fields and fields["show_on"]:
@@ -189,12 +216,13 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
             conn.commit()
             if fields.keys() & {"overlay", "author", "show_author"}:
                 panels.invalidate(data_dir, post_id)
-        return row_to_dict(get_row(post_id))
+        return row_to_dict(get_row(post_id, user))
 
-    @app.delete("/posts/{post_id}", status_code=204, dependencies=[Depends(require_user)])
-    def delete_post(post_id: int):
-        get_row(post_id)
+    @app.delete("/posts/{post_id}", status_code=204)
+    def delete_post(post_id: int, user=Depends(require_user)):
+        get_row(post_id, user)
         conn.execute("DELETE FROM posts WHERE id = ?", (post_id,))
+        conn.execute("DELETE FROM post_shown WHERE post_id = ?", (post_id,))
         conn.commit()
         d = post_dir(post_id)
         for f in d.glob("*"):

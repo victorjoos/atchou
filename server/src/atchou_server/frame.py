@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 
 from . import db
-from . import battery as lowbatt, calibration, imaging, panels, rotation, scheduler
+from . import access, battery as lowbatt, calibration, imaging, panels, rotation, scheduler
 from .config import Config
 
 TS = "%Y-%m-%dT%H:%M:%SZ"
@@ -25,7 +25,8 @@ def hash_token(token: str) -> str:
 def add_device(conn: db.Database, name: str) -> str:
     """Register a frame and return its token (shown once; only the hash is stored)."""
     token = secrets.token_urlsafe(32)
-    conn.execute("INSERT INTO devices (name, token_hash) VALUES (?, ?)", (name, hash_token(token)))
+    cur = conn.execute("INSERT INTO devices (name, token_hash) VALUES (?, ?)", (name, hash_token(token)))
+    access.mark_existing_shown(conn, cur.lastrowid)
     conn.commit()
     return token
 
@@ -46,9 +47,6 @@ def make_router(
             raise HTTPException(401, "jeton d’appareil invalide")
         return row
 
-    def all_posts() -> list[dict]:
-        return [dict(r) for r in conn.execute("SELECT * FROM posts")]
-
     def advance(dev, posts: list[dict], now: datetime) -> int | None:
         current = dev["current_post_id"]
         current_exists = any(p["id"] == current for p in posts)
@@ -60,11 +58,12 @@ def make_router(
         if current_exists and not (due and night_ok):
             return current
         current = current if current_exists else None
-        pick_id = queue[0]["id"] if queue else rotation.next_rotation_pick(conn, posts, current, now, cfg, rng)
+        pick_id = queue[0]["id"] if queue else rotation.next_rotation_pick(conn, posts, current, now, cfg, rng, dev["id"])
         if pick_id is None:
             return current
         stamp = now.strftime(TS)
         conn.execute("UPDATE posts SET shown_at = COALESCE(shown_at, ?) WHERE id = ?", (stamp, pick_id))
+        conn.execute("INSERT OR IGNORE INTO post_shown (device_id, post_id, shown_at) VALUES (?, ?, ?)", (dev["id"], pick_id, stamp))
         conn.execute("UPDATE devices SET current_post_id = ?, advanced_at = ? WHERE id = ?", (pick_id, stamp, dev["id"]))
         for p in posts:
             if p["id"] == pick_id:
@@ -102,7 +101,7 @@ def make_router(
             conn.commit()
             return respond(request, format, lambda: lowbatt.charge_bytes(format, pct), "low-battery",
                            {"X-Next-Wake-At": (now + timedelta(hours=12)).strftime(TS), "X-Server-Time": now.strftime(TS)})
-        posts = all_posts()
+        posts = access.posts_for_device(conn, dev["id"])
         post_id = advance(dev, posts, now)
         next_wake = scheduler.next_wake(now, posts, cfg)
         expect(dev, next_wake)

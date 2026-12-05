@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import be.lasarriette.atchou.AtchouApp
+import be.lasarriette.atchou.data.Frame
 import be.lasarriette.atchou.data.HttpException
 import be.lasarriette.atchou.data.PostOptions
 import be.lasarriette.atchou.data.loadForUpload
@@ -31,6 +32,8 @@ data class SendState(
   val showOn: String? = null,
   val pinned: Boolean = false,
   val excludeFromRotation: Boolean = false,
+  val frames: List<Frame> = emptyList(),
+  val selectedFrames: Set<Int> = emptySet(),
   val sending: Boolean = false,
   val done: Boolean = false,
   val error: String? = null,
@@ -51,6 +54,9 @@ class SendViewModel(app: Application) : AndroidViewModel(app) {
   private var centerY = 0.5f
 
   init {
+    viewModelScope.launch {
+      runCatching { atchou.api.frames() }.onSuccess { f -> _state.update { it.copy(frames = f, selectedFrames = f.map { x -> x.id }.toSet()) } }
+    }
     viewModelScope.launch {
       runCatching { atchou.api.authors() }.onSuccess { a -> _state.update { it.copy(authors = a) } }
     }
@@ -109,6 +115,12 @@ class SendViewModel(app: Application) : AndroidViewModel(app) {
   fun setPinned(value: Boolean) = _state.update { it.copy(pinned = value) }
   fun setExclude(value: Boolean) = _state.update { it.copy(excludeFromRotation = value) }
 
+  fun toggleFrame(id: Int) = _state.update {
+    val next = if (id in it.selectedFrames) it.selectedFrames - id else it.selectedFrames + id
+    // At least one frame stays selected.
+    if (next.isEmpty()) it else it.copy(selectedFrames = next)
+  }
+
   /** Size of the crop box in the rotated image, normalized, for a given zoom (a 5:3 pixel box). */
   private fun cropSize(zoom: Float): Pair<Float, Float> {
     val quarter = _state.value.rotate % 180 != 0
@@ -128,6 +140,7 @@ class SendViewModel(app: Application) : AndroidViewModel(app) {
       rotate = s.rotate,
       crop = "$x,$y,$cw,$ch", overlay = overlay,
       showOn = s.showOn, pinned = s.pinned, excludeFromRotation = s.excludeFromRotation,
+      frames = if (s.frames.size > 1) s.selectedFrames.sorted() else null,
     )
   }
 
