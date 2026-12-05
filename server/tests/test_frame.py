@@ -29,13 +29,14 @@ def test_queue_is_oldest_first_and_carries_over():
         post(1, local(2026, 12, 2, 9)),  # missed yesterday
         post(2, local(2026, 12, 3, 8)),
         post(3, local(2026, 12, 3, 9)),
-        post(4, local(2026, 12, 1, 9), shown="x"),
+        post(4, local(2026, 12, 1, 9), shown="2026-12-01T10:00:00Z"),
         post(5, local(2026, 12, 3, 9), show_on="2026-12-10"),
     ]
     # Undated posts follow the default slots (06:00, 15:00), one per slot, in posting order.
     assert [p["id"] for p in scheduler.queued(posts, now, CFG)] == [1]
     assert [p["id"] for p in scheduler.queued(posts, local(2026, 12, 3, 15), CFG)] == [1, 2]
-    assert [p["id"] for p in scheduler.queued(posts, local(2026, 12, 4, 6), CFG)] == [1, 2, 3]
+    # Never more than one undated picture per slot: a missed slot is not made up for.
+    assert [p["id"] for p in scheduler.queued(posts, local(2026, 12, 4, 6), CFG)] == [1]
 
 
 def test_day_is_split_equally_and_exact_time_is_used():
@@ -54,7 +55,7 @@ def test_day_only_uses_default_slots_and_bumps_undated():
 
 
 def test_next_wake_quiet_busy_scheduled_and_clamped():
-    shown = post(1, local(2026, 12, 1), shown="x")
+    shown = post(1, local(2026, 12, 1), shown="2026-12-01T10:00:00Z")
     assert scheduler.next_wake(local(2026, 12, 3, 7), [shown], CFG) == local(2026, 12, 3, 15)
     assert scheduler.next_wake(local(2026, 12, 3, 16), [shown], CFG) == local(2026, 12, 4, 6)
     busy = [shown, post(2, local(2026, 12, 3, 9))]
@@ -112,8 +113,10 @@ def test_frame_flow(tmp_path):
     clock["now"] += timedelta(minutes=5)
     assert client.get("/frame/image", headers={"If-None-Match": etag}).status_code == 304
 
-    # Later, the queued post is shown.
+    # The morning slot is used by the first picture: the queued post waits for the 15:00 slot.
     clock["now"] += timedelta(hours=1)
+    assert client.get("/frame/image", headers={"If-None-Match": etag}).status_code == 304
+    clock["now"] = local(2026, 12, 3, 15)
     r = client.get("/frame/image", params={"format": "png"})
     assert r.status_code == 200 and r.headers["content-type"] == "image/png"
     assert Image.open(io.BytesIO(r.content)).convert("RGB").getpixel((0, 0)) == (0, 0, 255)
