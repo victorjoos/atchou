@@ -35,6 +35,21 @@ CREATE TABLE IF NOT EXISTS devices (
     battery_mv INTEGER,
     expected_wake TEXT
 );
+CREATE TABLE IF NOT EXISTS device_users (
+    device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    email TEXT NOT NULL,
+    PRIMARY KEY (device_id, email)
+);
+CREATE TABLE IF NOT EXISTS device_rotation (
+    device_id INTEGER PRIMARY KEY,
+    data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS post_shown (
+    device_id INTEGER NOT NULL,
+    post_id INTEGER NOT NULL,
+    shown_at TEXT NOT NULL,
+    PRIMARY KEY (device_id, post_id)
+);
 """
 
 
@@ -78,6 +93,8 @@ def connect(path: Path) -> Database:
     raw = sqlite3.connect(path, check_same_thread=False)
     raw.row_factory = sqlite3.Row
     conn = Database(raw)
+    # Posts shown before frames were tracked individually count as shown on every frame.
+    first_per_frame_run = raw.execute("SELECT 1 FROM sqlite_master WHERE name = 'post_shown'").fetchone() is None
     conn.executescript(SCHEMA)
     columns = {r["name"] for r in conn.execute("PRAGMA table_info(posts)")}
     if "overlay" not in columns:
@@ -85,6 +102,14 @@ def connect(path: Path) -> Database:
         # The sender is now the first name only.
         for r in conn.execute("SELECT id, sender FROM posts WHERE sender LIKE '% %'").fetchall():
             conn.execute("UPDATE posts SET sender = ? WHERE id = ?", (r["sender"].split()[0], r["id"]))
+        conn.commit()
+    if "frames" not in columns:
+        # JSON list of device ids; NULL means every frame.
+        conn.execute("ALTER TABLE posts ADD COLUMN frames TEXT")
+        conn.commit()
+    if first_per_frame_run:
+        conn.execute("INSERT OR IGNORE INTO post_shown (device_id, post_id, shown_at)"
+                     " SELECT d.id, p.id, p.shown_at FROM devices d, posts p WHERE p.shown_at IS NOT NULL")
         conn.commit()
     if "shown_at" not in columns:
         conn.execute("ALTER TABLE posts ADD COLUMN shown_at TEXT")

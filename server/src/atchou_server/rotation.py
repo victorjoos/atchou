@@ -28,16 +28,25 @@ class State:
         return State([list(c) for c in self.cycles], list(self.known))
 
 
-def load(conn: db.Database) -> State:
-    row = conn.execute("SELECT data FROM rotation_state WHERE id = 1").fetchone()
+def load(conn: db.Database, device_id: int | None = None) -> State:
+    """Each frame has its own rotation; the single shared state of older installs seeds the first load."""
+    row = None
+    if device_id is not None:
+        row = conn.execute("SELECT data FROM device_rotation WHERE device_id = ?", (device_id,)).fetchone()
+    if row is None:
+        row = conn.execute("SELECT data FROM rotation_state WHERE id = 1").fetchone()
     return State(**json.loads(row["data"])) if row else State()
 
 
-def save(conn: db.Database, state: State) -> None:
-    conn.execute(
-        "INSERT INTO rotation_state (id, data) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data",
-        (json.dumps({"cycles": state.cycles, "known": state.known}),),
-    )
+def save(conn: db.Database, state: State, device_id: int | None = None) -> None:
+    data = json.dumps({"cycles": state.cycles, "known": state.known})
+    if device_id is None:
+        conn.execute(
+            "INSERT INTO rotation_state (id, data) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data", (data,))
+    else:
+        conn.execute(
+            "INSERT INTO device_rotation (device_id, data) VALUES (?, ?) ON CONFLICT(device_id) DO UPDATE SET data = excluded.data",
+            (device_id, data))
 
 
 def eligible(posts: list[dict]) -> dict[int, dict]:
@@ -98,24 +107,25 @@ def pop(state: State, avoid: int | None = None) -> int | None:
 
 
 def next_rotation_pick(conn: db.Database, posts: list[dict], current_id: int | None, now: datetime,
-                       cfg: Config, rng: random.Random) -> int | None:
-    state, elig = load(conn), eligible(posts)
+                       cfg: Config, rng: random.Random, device_id: int | None = None) -> int | None:
+    state, elig = load(conn, device_id), eligible(posts)
     sync(state, elig)
     ensure(state, elig, 1, now, cfg, rng, current_id)
     pick = pop(state, current_id)
-    save(conn, state)
+    save(conn, state, device_id)
     return pick
 
 
 def plan(conn: db.Database, posts: list[dict], current_id: int | None, now: datetime, cfg: Config,
-         rng: random.Random, days: int, limit: int = 200, first_wake: datetime | None = None) -> list[dict]:
+         rng: random.Random, days: int, limit: int = 200, first_wake: datetime | None = None,
+         device_id: int | None = None) -> list[dict]:
     """The pictures the frame will show in the next [days], in order, with the time of each.
 
     [first_wake] is when the frame was told to come back; the frame cannot show anything sooner."""
-    state, elig = load(conn), eligible(posts)
+    state, elig = load(conn, device_id), eligible(posts)
     sync(state, elig)
     ensure(state, elig, len(cfg.slots) * days + len(posts), now, cfg, rng, current_id)
-    save(conn, state)
+    save(conn, state, device_id)
 
     sim = [dict(p) for p in posts]
     by_id = {p["id"]: p for p in sim}

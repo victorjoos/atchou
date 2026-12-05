@@ -328,11 +328,24 @@ async function newView() {
   const sync = () => { time.disabled = !date.value; if (!date.value) time.value = ""; s.date = date.value; s.time = time.value; line.textContent = scheduleLine(s.date, s.time); };
   date.addEventListener("input", sync); time.addEventListener("input", sync); sync();
 
+  const frameBox = h("div", { class: "chips", style: "margin:.6rem 0" }), picked = new Set();
+  api("/frames").then((list) => {
+    if (list.length < 2) return;
+    list.forEach((f) => picked.add(f.id));
+    frameBox.append(...list.map((f) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: true, onchange: (e) => { e.target.checked ? picked.add(f.id) : picked.delete(f.id); } }), f.name)));
+    frameLabel.hidden = false;
+  }).catch(() => {});
+  const frameLabel = h("label", { hidden: true }, "Cadres");
+
   sendBtn.addEventListener("click", async () => {
     err.textContent = ""; sendBtn.disabled = true; sendBtn.textContent = "Envoi…";
     try {
       const fd = form();
       if (s.date) fd.append("show_on", s.time ? `${s.date}T${s.time}` : s.date);
+      if (frameBox.children.length) {
+        if (!picked.size) throw new Error("Choisissez au moins un cadre.");
+        fd.append("frames", JSON.stringify([...picked]));
+      }
       fd.append("pinned", s.pinned); fd.append("exclude_from_rotation", s.once);
       await api("/posts", { method: "POST", body: fd });
       location.hash = "#/";
@@ -348,6 +361,7 @@ async function newView() {
     h("p", { class: "muted small" }, "Glissez l’image pour la cadrer. Le rendu ci-dessous montre les 6 couleurs du cadre."),
     preview);
   rest.append(
+    frameLabel, frameBox,
     h("details", { class: "card", style: "margin-top:1rem" }, h("summary", {}, "Options"),
       h("label", {}, "Jour d’affichage"), h("div", { class: "row" }, date, time), line,
       check("Garder plus longtemps sur le cadre", "pinned", () => {}),
@@ -368,11 +382,14 @@ async function adminView() {
 
   const tokenBox = h("div");
   const devName = h("input", { placeholder: "Nom du cadre (ex. salon)" });
-  const devices = o.devices.map((d) => h("div", { class: "card row between" },
+  const devices = o.devices.map((d) => { const users = h("input", { value: d.users.join(", "), placeholder: "Tous les utilisateurs", "aria-label": `Utilisateurs de ${d.name}` });
+    return h("div", { class: "card" }, h("div", { class: "row between" },
     h("div", {}, h("strong", {}, d.name), h("div", { class: "muted small" },
       `${ago(d.last_seen)}`, d.battery_pct != null && ` · ${Math.round(d.battery_pct)} % (${d.battery_mv} mV)`,
       d.expected_wake && ` · prochain réveil ${cap(fmtDayTime.format(new Date(d.expected_wake)))}`)),
-    h("button", { class: "danger", onclick: () => confirm(`Révoquer le cadre « ${d.name} » ? Il ne pourra plus se connecter.`) && run(() => api(`/admin/devices/${d.id}`, { method: "DELETE" })) }, "Révoquer")));
+    h("button", { class: "danger", onclick: () => confirm(`Révoquer le cadre « ${d.name} » ? Il ne pourra plus se connecter.`) && run(() => api(`/admin/devices/${d.id}`, { method: "DELETE" })) }, "Révoquer")),
+    h("label", { class: "muted small" }, "Utilisateurs de ce cadre (e-mails séparés par des virgules). Un utilisateur sans cadre voit tous les cadres."),
+    h("div", { class: "row" }, users, h("button", { class: "quiet", onclick: () => run(() => api(`/admin/devices/${d.id}/users`, { method: "PUT", json: { emails: users.value.split(",") } })) }, "Enregistrer"))); });
   const addDevice = async () => {
     err.textContent = "";
     try {

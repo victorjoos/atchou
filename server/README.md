@@ -40,6 +40,10 @@ The server serves a web app at `/web/` (history, upcoming, send a photo, admin).
 
 `/admin/*` is limited to the emails in `[auth] admin_emails` (config only). Settings edited there (children, allowed emails, schedule) are stored in `data/settings.json` and override config.toml. The access log page reads the Caddy JSON log at `ATCHOU_ACCESS_LOG` (default `/caddy-logs/access.log`).
 
+### Several frames
+
+Each frame has its own rotation and shows only the posts sent to it. In the admin page, assign users (emails) to each frame: a user assigned to some frames only sees those frames and their posts, and a user assigned to none (and every admin) sees all frames. When sending, users with several frames pick the target frames (default: all of theirs); the API takes `frames` (JSON list of frame ids) on `POST /posts` and `PATCH /posts/{id}`, and `GET /frames` lists the frames the user may send to.
+
 ## Frame API and scheduling
 
 Register a frame (prints its token once; only a hash is stored):
