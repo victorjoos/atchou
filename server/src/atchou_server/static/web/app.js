@@ -382,14 +382,33 @@ async function adminView() {
 
   const tokenBox = h("div");
   const devName = h("input", { placeholder: "Nom du cadre (ex. salon)" });
-  const devices = o.devices.map((d) => { const users = h("input", { value: d.users.join(", "), placeholder: "Tous les utilisateurs", "aria-label": `Utilisateurs de ${d.name}` });
+  const devices = o.devices.map((d) => {
+    const picked = new Set(d.users);
+    const people = [...new Set([...st.allowed_emails, ...picked])];
+    const summary = h("div", { class: "muted small", "aria-live": "polite" });
+    const showSummary = () => { summary.textContent = picked.size ? `Seuls ${picked.size > 1 ? "ces utilisateurs voient" : "cet utilisateur voit"} ce cadre. Les administrateurs voient tout.` : "Aucun utilisateur choisi : tous les utilisateurs voient ce cadre."; };
+    showSummary();
+    const chip = (email) => {
+      const b = h("button", { class: "chip", type: "button", "aria-pressed": String(picked.has(email)) }, email);
+      b.addEventListener("click", async () => {
+        const on = !picked.has(email);
+        on ? picked.add(email) : picked.delete(email);
+        b.setAttribute("aria-pressed", String(on)); showSummary(); err.textContent = "";
+        try { await api(`/admin/devices/${d.id}/users`, { method: "PUT", json: { emails: [...picked] } }); }
+        catch (e) { on ? picked.delete(email) : picked.add(email); b.setAttribute("aria-pressed", String(!on)); showSummary(); if (!(e instanceof AuthError)) err.textContent = e.message; }
+      });
+      return b;
+    };
     return h("div", { class: "card" }, h("div", { class: "row between" },
-    h("div", {}, h("strong", {}, d.name), h("div", { class: "muted small" },
-      `${ago(d.last_seen)}`, d.battery_pct != null && ` · ${Math.round(d.battery_pct)} % (${d.battery_mv} mV)`,
-      d.expected_wake && ` · prochain réveil ${cap(fmtDayTime.format(new Date(d.expected_wake)))}`)),
-    h("button", { class: "danger", onclick: () => confirm(`Révoquer le cadre « ${d.name} » ? Il ne pourra plus se connecter.`) && run(() => api(`/admin/devices/${d.id}`, { method: "DELETE" })) }, "Révoquer")),
-    h("label", { class: "muted small" }, "Utilisateurs de ce cadre (e-mails séparés par des virgules). Un utilisateur sans cadre voit tous les cadres."),
-    h("div", { class: "row" }, users, h("button", { class: "quiet", onclick: () => run(() => api(`/admin/devices/${d.id}/users`, { method: "PUT", json: { emails: users.value.split(",") } })) }, "Enregistrer"))); });
+      h("div", {}, h("strong", {}, d.name), h("div", { class: "muted small" },
+        `${ago(d.last_seen)}`, d.battery_pct != null && ` · ${Math.round(d.battery_pct)} % (${d.battery_mv} mV)`,
+        d.expected_wake && ` · prochain réveil ${cap(fmtDayTime.format(new Date(d.expected_wake)))}`)),
+      h("button", { class: "danger", onclick: () => confirm(`Révoquer le cadre « ${d.name} » ? Il ne pourra plus se connecter.`) && run(() => api(`/admin/devices/${d.id}`, { method: "DELETE" })) }, "Révoquer")),
+      h("div", { class: "muted small", style: "margin-top:.8rem" }, "Qui voit ce cadre ?"),
+      people.length ? h("div", { class: "chips", role: "group", "aria-label": `Utilisateurs de ${d.name}`, style: "margin:.4rem 0" }, people.map(chip))
+        : h("p", { class: "muted small" }, "Ajoutez d’abord des adresses e-mail autorisées ci-dessous."),
+      summary);
+  });
   const addDevice = async () => {
     err.textContent = "";
     try {
