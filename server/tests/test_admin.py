@@ -131,3 +131,6 @@ def test_each_frame_only_shows_its_posts(tmp_path):
     assert c.get("/frame/image?format=png", headers=auth(b)).status_code == 204
     assert c.get("/frame/image?format=png", headers=auth(a)).status_code == 200
     assert c.get(f"/schedule?frame={b['id']}", headers=boss).json()["items"] == []
+    assert [p["id"] for p in c.get(f"/posts?frame={a['id']}", headers=boss).json()] == [only_a["id"]]
+    assert c.get(f"/posts?frame={b['id']}", headers=boss).json() == []
+    assert c.get("/posts?frame=999", headers=boss).status_code == 404

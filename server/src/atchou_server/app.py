@@ -185,8 +185,13 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
         return row_to_dict(get_row(post_id))
 
     @app.get("/posts")
-    def list_posts(user=Depends(require_user)):
+    def list_posts(frame: int | None = None, user=Depends(require_user)):
         allowed = access.user_frame_ids(conn, cfg, user)
+        if frame is not None:
+            # One frame's posts, with `shown_at` as that frame saw them.
+            if frame not in allowed:
+                raise HTTPException(404, "cadre introuvable")
+            return [row_to_dict(p) for p in sorted(access.posts_for_device(conn, frame), key=lambda p: -p["id"])]
         rows = conn.execute("SELECT * FROM posts ORDER BY id DESC").fetchall()
         return [row_to_dict(r) for r in rows if access.post_visible(r, allowed)]
 
