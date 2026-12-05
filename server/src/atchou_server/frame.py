@@ -63,11 +63,12 @@ def make_router(
             return current
         stamp = now.strftime(TS)
         conn.execute("UPDATE posts SET shown_at = COALESCE(shown_at, ?) WHERE id = ?", (stamp, pick_id))
-        conn.execute("INSERT OR IGNORE INTO post_shown (device_id, post_id, shown_at) VALUES (?, ?, ?)", (dev["id"], pick_id, stamp))
+        conn.execute("INSERT INTO post_shown (device_id, post_id, shown_at) VALUES (?, ?, ?)"
+                     " ON CONFLICT(device_id, post_id) DO UPDATE SET shown_at = excluded.shown_at", (dev["id"], pick_id, stamp))
         conn.execute("UPDATE devices SET current_post_id = ?, advanced_at = ? WHERE id = ?", (pick_id, stamp, dev["id"]))
         for p in posts:
             if p["id"] == pick_id:
-                p["shown_at"] = p["shown_at"] or stamp
+                p["shown_at"] = stamp
         return pick_id
 
     def expect(dev, wake: datetime):

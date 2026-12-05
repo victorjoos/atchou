@@ -33,9 +33,16 @@ def effective_day(post: dict, cfg: Config) -> date:
     return parse_utc(post["created_at"]).astimezone(cfg.tz).date()
 
 
+def waiting(post: dict) -> bool:
+    """Still to be shown: never shown, or shown before the day it was dated for (a dated post is shown on its day)."""
+    if not post.get("shown_at"):
+        return True
+    return bool(post.get("show_on")) and post["shown_at"][:10] < post["show_on"][:10]
+
+
 def claimed_days(posts: list[dict]) -> set[date]:
     """Days a post still waiting to be shown was explicitly given: the default slots of those days belong to those posts."""
-    return {date.fromisoformat(p["show_on"][:10]) for p in posts if p.get("show_on") and not p.get("shown_at")}
+    return {date.fromisoformat(p["show_on"][:10]) for p in posts if p.get("show_on") and waiting(p)}
 
 
 def next_slot(after: datetime, cfg: Config, skip: set[date] = frozenset()) -> datetime:
@@ -107,7 +114,7 @@ def in_window(now: datetime, cfg: Config) -> bool:
 def queued(posts: list[dict], now: datetime, cfg: Config) -> list[dict]:
     """Not-yet-shown posts whose planned time has come, in planned order."""
     when = planned([p for p in posts if "id" in p], cfg)
-    due = [p for p in posts if not p["shown_at"] and when[p["id"]] <= now + TOLERANCE]
+    due = [p for p in posts if waiting(p) and when[p["id"]] <= now + TOLERANCE]
     return sorted(due, key=lambda p: (when[p["id"]], p["id"]))
 
 
@@ -137,7 +144,7 @@ def next_wake(now: datetime, posts: list[dict], cfg: Config) -> datetime:
         candidates.append(busy)
 
     when = planned(posts, cfg)
-    candidates += [when[p["id"]] for p in posts if not p["shown_at"] and when[p["id"]] > now + TOLERANCE]
+    candidates += [when[p["id"]] for p in posts if waiting(p) and when[p["id"]] > now + TOLERANCE]
 
     wake = min(candidates)
     return min(max(wake, now + timedelta(minutes=cfg.min_wake_min)), now + timedelta(minutes=cfg.max_wake_min))

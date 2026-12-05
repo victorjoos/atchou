@@ -123,3 +123,13 @@ def test_a_dated_post_already_shown_early_does_not_empty_its_day():
     shown = post(1, local(2026, 12, 4), shown="x", show_on="2026-12-06")
     assert scheduler.next_slot(now, CFG, scheduler.claimed_days([waiting])) == local(2026, 12, 7, 6)
     assert scheduler.next_slot(now, CFG, scheduler.claimed_days([shown])) == local(2026, 12, 6, 6)
+
+
+def test_a_dated_post_shown_early_is_shown_again_on_its_day():
+    early = post(1, local(2026, 12, 4), shown="2026-12-05T14:00:30Z", show_on="2026-12-06")
+    other = post(2, local(2026, 12, 1))
+    assert scheduler.queued([early, other], local(2026, 12, 5, 20), CFG) == []
+    assert [p["id"] for p in scheduler.queued([early, other], local(2026, 12, 6, 7), CFG)] == [1]
+    assert scheduler.next_wake(local(2026, 12, 5, 20), [early, other], CFG) == local(2026, 12, 6, 6)
+    items = rotation.plan(db.connect(":memory:"), [early, other], 2, local(2026, 12, 5, 20), CFG, random.Random(0), 2)
+    assert (items[0]["post_id"], items[0]["kind"]) == (1, "queue")
