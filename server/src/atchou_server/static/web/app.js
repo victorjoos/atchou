@@ -3,7 +3,7 @@
 
 const $ = (sel) => document.querySelector(sel);
 const main = $("#main"), nav = $("#nav"), dialog = $("#dialog"), logoutBtn = $("#logout");
-const state = { token: localStorage.getItem("atchou_token"), cfg: null, admin: false };
+const state = { frame: localStorage.getItem("atchou_frame"), token: localStorage.getItem("atchou_token"), cfg: null, admin: false };
 
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -124,7 +124,10 @@ async function onCredential(resp) {
 // ---------- history ----------
 async function historyView() {
   render(h("h1", {}, "Historique"), h("p", { class: "muted" }, "Chargement…"));
-  const [posts, sched, frames] = await Promise.all([api("/posts"), api("/schedule?days=30"), api("/frame-status")]);
+  const frames = await api("/frame-status");
+  const fid = pickFrame(frames, true);
+  const q = fid ? `?frame=${fid}` : "";
+  const [posts, sched] = await Promise.all([api(`/posts${q}`), api(`/schedule?days=30${fid ? `&frame=${fid}` : ""}`)]);
   const planned = new Map(sched.items.map((i) => [i.post_id, i.at]));
   let filter = "all";
   const grid = h("div", { class: "grid" });
@@ -155,11 +158,26 @@ async function historyView() {
   for (const [f, label] of FILTERS) chips.append(h("button", { class: "chip", "data-f": f, onclick: () => { filter = f; draw(); } }, label));
   render(
     h("h1", {}, "Historique"),
-    frames.length > 0 && h("div", { class: "card row between" }, frames.map(frameLine)),
+    frameSelector(frames, fid, true),
+    frames.length > 0 && h("div", { class: "card row between" }, (fid ? frames.filter((f) => f.id === fid) : frames).map(frameLine)),
     chips,
     h("div", { style: "height:1rem" }),
     posts.length ? grid : h("div", { class: "card" }, h("h2", {}, "Le cadre attend sa première image"), h("p", {}, "Envoyez une photo : elle apparaîtra chez les grands-parents.")));
   if (posts.length) draw();
+}
+// The frame a list is shown for; null means every frame (history only). Remembered between visits.
+function pickFrame(frames, allowAll) {
+  if (frames.length < 2) return frames[0]?.id ?? null;
+  const saved = state.frame === "all" ? "all" : Number(state.frame);
+  if (saved === "all" && allowAll) return null;
+  return frames.some((f) => f.id === saved) ? saved : frames[0].id;
+}
+function frameSelector(frames, current, allowAll) {
+  if (frames.length < 2) return null;
+  const pick = (v) => { state.frame = String(v); localStorage.setItem("atchou_frame", state.frame); route(); };
+  const opts = (allowAll ? [["all", "Tous les cadres"]] : []).concat(frames.map((f) => [f.id, f.name]));
+  return h("div", { class: "chips", role: "group", "aria-label": "Cadre", style: "margin-bottom:1rem" },
+    opts.map(([v, label]) => h("button", { class: "chip", "aria-pressed": String(v === "all" ? current === null : v === current), onclick: () => pick(v) }, label)));
 }
 function frameLine(f) {
   return h("div", {}, h("span", { class: `dot ${f.online ? "" : "off"}`, "aria-hidden": "true" }),
@@ -224,12 +242,15 @@ async function editDialog(post, onChange) {
 // ---------- upcoming ----------
 async function upcomingView() {
   render(h("h1", {}, "Prochainement"), h("p", { class: "muted" }, "Chargement…"));
-  const [sched, posts, frames] = await Promise.all([api("/schedule?days=14"), api("/posts"), api("/frame-status")]);
+  const frames = await api("/frame-status");
+  const fid = pickFrame(frames, false);
+  const [sched, posts] = await Promise.all([api(`/schedule?days=14${fid ? `&frame=${fid}` : ""}`), api(`/posts${fid ? `?frame=${fid}` : ""}`)]);
   const byId = new Map(posts.map((p) => [p.id, p]));
   const items = sched.items.filter((i) => byId.has(i.post_id));
   render(
     h("h1", {}, "Prochainement"),
-    frames.length > 0 && h("div", { class: "card row between" }, frames.map(frameLine)),
+    frameSelector(frames, fid, false),
+    frames.length > 0 && h("div", { class: "card row between" }, frames.filter((f) => !fid || f.id === fid).map(frameLine)),
     items.length
       ? h("div", { class: "upcoming" }, items.map((i) => {
           const p = byId.get(i.post_id);
