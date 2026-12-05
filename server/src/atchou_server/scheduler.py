@@ -34,8 +34,8 @@ def effective_day(post: dict, cfg: Config) -> date:
 
 
 def claimed_days(posts: list[dict]) -> set[date]:
-    """Days a post was explicitly given: the default slots of those days belong to those posts."""
-    return {date.fromisoformat(p["show_on"][:10]) for p in posts if p.get("show_on")}
+    """Days a post still waiting to be shown was explicitly given: the default slots of those days belong to those posts."""
+    return {date.fromisoformat(p["show_on"][:10]) for p in posts if p.get("show_on") and not p.get("shown_at")}
 
 
 def next_slot(after: datetime, cfg: Config, skip: set[date] = frozenset()) -> datetime:

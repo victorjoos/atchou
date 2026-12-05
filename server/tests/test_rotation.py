@@ -115,3 +115,11 @@ def test_schedule_lists_queue_then_rotation_with_times_and_matches_the_frame(tmp
         assert r.status_code == 200
         shown.append(int(r.headers["etag"].split("-")[0].strip('"')))
     assert shown == [i["post_id"] for i in items[:6]]
+
+
+def test_a_dated_post_already_shown_early_does_not_empty_its_day():
+    now = local(2026, 12, 5, 20)
+    waiting = post(1, local(2026, 12, 4), shown=None, show_on="2026-12-06")
+    shown = post(1, local(2026, 12, 4), shown="x", show_on="2026-12-06")
+    assert scheduler.next_slot(now, CFG, scheduler.claimed_days([waiting])) == local(2026, 12, 7, 6)
+    assert scheduler.next_slot(now, CFG, scheduler.claimed_days([shown])) == local(2026, 12, 6, 6)
