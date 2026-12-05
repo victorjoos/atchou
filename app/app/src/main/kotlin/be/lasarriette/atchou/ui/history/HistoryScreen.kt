@@ -41,6 +41,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -103,7 +104,7 @@ fun HistoryScreen(onNewPost: () -> Unit, onOpen: (Int) -> Unit, viewModel: Histo
             modifier = Modifier.padding(16.dp),
           )
         }
-        state.frames.forEach { FrameTicker(it) }
+        FrameSelector(state, viewModel::selectFrame)
         state.error?.let {
           Text(stringResource(R.string.history_error, it), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
         }
@@ -153,6 +154,26 @@ private val dateOnly = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).wit
 
 private fun localTime(iso: String): ZonedDateTime? =
   runCatching { Instant.parse(if (iso.endsWith("Z") || "+" in iso) iso else iso + "Z").atZone(ZoneId.systemDefault()) }.getOrNull()
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FrameSelector(state: HistoryState, onSelect: (Int?) -> Unit) {
+  if (state.frames.size > 1) {
+    LazyRow(
+      contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      item(key = "all") {
+        FilterChip(selected = state.selectedFrame == null, onClick = { onSelect(null) }, label = { Text(stringResource(R.string.history_all_frames)) })
+      }
+      rowItems(state.frames, key = { it.id }) { f ->
+        FilterChip(selected = state.selectedFrame == f.id, onClick = { onSelect(f.id) }, label = { Text(f.name) })
+      }
+    }
+  }
+  // The status of the chosen frame, or of every frame when none is chosen.
+  state.frames.filter { state.selectedFrame == null || it.id == state.selectedFrame }.forEach { FrameTicker(it) }
+}
 
 @Composable
 private fun FrameTicker(frame: FrameStatus) {
