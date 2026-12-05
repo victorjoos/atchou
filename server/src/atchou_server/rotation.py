@@ -132,19 +132,24 @@ def plan(conn: db.Database, posts: list[dict], current_id: int | None, now: date
     st = state.copy()
     out: list[dict] = []
     t, end, last = now, now + timedelta(days=days), current_id
+    first = True
     while len(out) < limit:
-        wake = first_wake if first_wake and not out and first_wake > now else scheduler.next_wake(t, sim, cfg)
+        wake = first_wake if first and first_wake and first_wake > now else scheduler.next_wake(t, sim, cfg)
+        first = False
         if wake >= end:
             break
         queue = scheduler.queued(sim, wake, cfg)
+        if not queue and last is not None and scheduler.slot_budget(sim, wake, cfg) == 0:
+            t = wake
+            continue
         if queue:
             pick, kind = queue[0]["id"], "queue"
-            by_id[pick]["shown_at"] = wake.strftime(TS)
         else:
             sync(st, eligible(sim))  # pictures shown through the queue join the next cycles
             pick, kind = pop(st, last), "rotation"
             if pick is None:
                 break
+        by_id[pick]["shown_at"] = wake.strftime(TS)
         out.append({"at": wake.astimezone(timezone.utc).strftime(TS), "post_id": pick, "kind": kind})
         t, last = wake, pick
     return out

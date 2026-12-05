@@ -40,23 +40,37 @@ def waiting(post: dict) -> bool:
     return bool(post.get("show_on")) and post["shown_at"][:10] < post["show_on"][:10]
 
 
-def claimed_days(posts: list[dict]) -> set[date]:
-    """Days a post still waiting to be shown was explicitly given: the default slots of those days belong to those posts."""
-    return {date.fromisoformat(p["show_on"][:10]) for p in posts if p.get("show_on") and waiting(p)}
+def dated_counts(posts: list[dict]) -> dict[date, int]:
+    """How many posts are explicitly dated for each day. They take that many of the day's default slots
+    (a day with more dated posts than slots shows them all); undated posts only get the slots left over."""
+    out: dict[date, int] = {}
+    for p in posts:
+        if p.get("show_on"):
+            d = date.fromisoformat(p["show_on"][:10])
+            out[d] = out.get(d, 0) + 1
+    return out
 
 
-def next_slot(after: datetime, cfg: Config, skip: set[date] = frozenset()) -> datetime:
-    """First default rotation slot strictly after [after], ignoring the days in [skip]."""
+def next_slot(after: datetime, cfg: Config, taken: dict[date, int] = {}) -> datetime:  # noqa: B006 - never mutated
+    """First free default rotation slot strictly after [after]: the first slots of a day go to its dated posts."""
     day = after.astimezone(cfg.tz).date()
     while True:
-        if day in skip:
-            day += timedelta(days=1)
-            continue
-        for s in sorted(cfg.slots):
+        for s in sorted(cfg.slots)[taken.get(day, 0):]:
             slot = _at(day, s, cfg)
             if slot > after:
                 return slot
         day += timedelta(days=1)
+
+
+def slot_budget(posts: list[dict], now: datetime, cfg: Config) -> int:
+    """Undated pictures (queue or rotation) that may still go on screen today: one per free slot that has come,
+    so a missed slot is never made up for with extra pictures."""
+    day = now.astimezone(cfg.tz).date()
+    free = sorted(cfg.slots)[dated_counts(posts).get(day, 0):]
+    passed = sum(1 for s in free if _at(day, s, cfg) <= now + TOLERANCE)
+    shown = sum(1 for p in posts if p.get("shown_at") and parse_utc(p["shown_at"]).astimezone(cfg.tz).date() == day
+                and (p.get("show_on") or "")[:10] != day.isoformat())
+    return max(0, passed - shown)
 
 
 def planned(posts: list[dict], cfg: Config) -> dict[int, datetime]:
@@ -98,10 +112,10 @@ def planned(posts: list[dict], cfg: Config) -> dict[int, datetime]:
                 lo, hi = max(zip(points, points[1:]), key=lambda g: g[1] - g[0])
                 out[p["id"]] = lo + (hi - lo) / 2
                 points = sorted(points + [out[p["id"]]])
-    skip, last = claimed_days(posts), None
+    taken, last = dated_counts(posts), None
     for p in sorted(free, key=lambda p: p["id"]):
         after = parse_utc(p["created_at"])
-        slot = next_slot(max(after, last) if last else after, cfg, skip)
+        slot = next_slot(max(after, last) if last else after, cfg, taken)
         out[p["id"]], last = slot, slot
     return out
 
@@ -112,10 +126,19 @@ def in_window(now: datetime, cfg: Config) -> bool:
 
 
 def queued(posts: list[dict], now: datetime, cfg: Config) -> list[dict]:
-    """Not-yet-shown posts whose planned time has come, in planned order."""
+    """Not-yet-shown posts whose planned time has come, in planned order. Undated posts are limited to
+    the free slots of the day (see [slot_budget]); dated ones are always due on their day."""
     when = planned([p for p in posts if "id" in p], cfg)
-    due = [p for p in posts if waiting(p) and when[p["id"]] <= now + TOLERANCE]
-    return sorted(due, key=lambda p: (when[p["id"]], p["id"]))
+    due = sorted((p for p in posts if waiting(p) and when[p["id"]] <= now + TOLERANCE), key=lambda p: (when[p["id"]], p["id"]))
+    budget = slot_budget(posts, now, cfg)
+    out = []
+    for p in due:
+        if p.get("show_on"):
+            out.append(p)
+        elif budget > 0:
+            out.append(p)
+            budget -= 1
+    return out
 
 
 def keep_probability(post: dict, now: datetime, cfg: Config) -> float:
@@ -132,7 +155,7 @@ def _at(day: date, t, cfg: Config) -> datetime:
 
 def next_wake(now: datetime, posts: list[dict], cfg: Config) -> datetime:
     """When the frame should wake next, clamped to [min_wake, max_wake] from now."""
-    candidates = [next_slot(now, cfg, claimed_days(posts))]
+    candidates = [next_slot(now, cfg, dated_counts(posts))]
 
     if queued(posts, now, cfg):  # overdue posts left over: come back soon, inside the window
         busy = now + timedelta(minutes=cfg.busy_interval_min)

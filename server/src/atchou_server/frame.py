@@ -58,6 +58,8 @@ def make_router(
         if current_exists and not (due and night_ok):
             return current
         current = current if current_exists else None
+        if not queue and current_exists and scheduler.slot_budget(posts, now, cfg) == 0:
+            return current  # today's free slots are used up
         pick_id = queue[0]["id"] if queue else rotation.next_rotation_pick(conn, posts, current, now, cfg, rng, dev["id"])
         if pick_id is None:
             return current

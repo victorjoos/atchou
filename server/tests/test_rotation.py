@@ -18,7 +18,7 @@ def local(y, mo, d, h=0, mi=0):
     return datetime(y, mo, d, h, mi, tzinfo=BRU).astimezone(timezone.utc)
 
 
-def post(id, created, shown="x", pinned=False, excluded=False, show_on=None):
+def post(id, created, shown="2026-12-01T10:00:00Z", pinned=False, excluded=False, show_on=None):
     return {"id": id, "created_at": created.strftime("%Y-%m-%dT%H:%M:%SZ"), "show_on": show_on,
             "shown_at": shown, "pinned": pinned, "exclude_from_rotation": excluded}
 
@@ -117,12 +117,24 @@ def test_schedule_lists_queue_then_rotation_with_times_and_matches_the_frame(tmp
     assert shown == [i["post_id"] for i in items[:6]]
 
 
-def test_a_dated_post_already_shown_early_does_not_empty_its_day():
-    now = local(2026, 12, 5, 20)
-    waiting = post(1, local(2026, 12, 4), shown=None, show_on="2026-12-06")
-    shown = post(1, local(2026, 12, 4), shown="x", show_on="2026-12-06")
-    assert scheduler.next_slot(now, CFG, scheduler.claimed_days([waiting])) == local(2026, 12, 7, 6)
-    assert scheduler.next_slot(now, CFG, scheduler.claimed_days([shown])) == local(2026, 12, 6, 6)
+def test_a_dated_post_takes_one_slot_and_undated_posts_get_the_other():
+    dated = post(1, local(2026, 12, 4), shown=None, show_on="2026-12-06")
+    free = post(2, local(2026, 12, 4), shown=None)
+    when = scheduler.planned([dated, free], CFG)
+    assert when[1] == local(2026, 12, 6, 6)
+    assert when[2] == local(2026, 12, 4, 6)
+    two = [post(i, local(2026, 12, 4), shown=None, show_on="2026-12-06") for i in (1, 2)]
+    assert scheduler.next_slot(local(2026, 12, 5, 20), CFG, scheduler.dated_counts(two)) == local(2026, 12, 7, 6)
+
+
+def test_undated_posts_never_exceed_the_slots_of_a_day():
+    backlog = [post(i, local(2026, 12, 4), shown=None) for i in (1, 2, 3, 4)]
+    items = rotation.plan(db.connect(":memory:"), backlog, 9, local(2026, 12, 5, 20), CFG, random.Random(0), 3)
+    per_day = {}
+    for i in items:
+        day = datetime.strptime(i["at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).astimezone(BRU).date()
+        per_day[day] = per_day.get(day, 0) + 1
+    assert max(per_day.values()) == 2 and [i["post_id"] for i in items[:4]] == [1, 2, 3, 4]
 
 
 def test_a_dated_post_shown_early_is_shown_again_on_its_day():
