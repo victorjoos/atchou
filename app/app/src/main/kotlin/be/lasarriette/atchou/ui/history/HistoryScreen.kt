@@ -196,7 +196,10 @@ private fun FrameStatusLine(frame: FrameStatus, modifier: Modifier = Modifier) {
       style = MaterialTheme.typography.labelMedium,
       modifier = Modifier.padding(start = 6.dp),
     )
-    frame.batteryPct?.let { BatteryIcon(it, Modifier.padding(start = 8.dp)) }
+    frame.batteryPct?.let {
+      BatteryIcon(it, Modifier.padding(start = 8.dp))
+      Text(stringResource(R.string.frame_battery_pct, it.roundToInt()), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 4.dp))
+    }
   }
 }
 
@@ -205,18 +208,18 @@ private fun BatteryIcon(pct: Double, modifier: Modifier = Modifier) {
   val level = (pct / 100).toFloat().coerceIn(0f, 1f)
   val color = if (pct < 20) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
   val description = stringResource(R.string.frame_battery, pct.roundToInt())
-  Canvas(modifier.size(width = 22.dp, height = 12.dp).semantics { contentDescription = description }) {
-    val stroke = 1.5.dp.toPx()
-    val tip = 2.dp.toPx()
+  Canvas(modifier.size(width = 18.dp, height = 9.dp).semantics { contentDescription = description }) {
+    val stroke = 1.dp.toPx()
+    val tip = 1.5.dp.toPx()
     val bodyW = size.width - tip
-    drawRoundRect(color, size = Size(bodyW, size.height), cornerRadius = CornerRadius(2.5.dp.toPx()), style = Stroke(stroke))
+    drawRoundRect(color, size = Size(bodyW, size.height), cornerRadius = CornerRadius(2.dp.toPx()), style = Stroke(stroke))
     drawRect(color, topLeft = Offset(bodyW, size.height * 0.3f), size = Size(tip, size.height * 0.4f))
-    val pad = stroke + 1.dp.toPx()
+    val pad = stroke + 0.75.dp.toPx()
     drawRoundRect(
       color,
       topLeft = Offset(pad, pad),
       size = Size((bodyW - 2 * pad) * level, size.height - 2 * pad),
-      cornerRadius = CornerRadius(1.dp.toPx()),
+      cornerRadius = CornerRadius(0.75.dp.toPx()),
     )
   }
 }
