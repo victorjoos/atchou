@@ -1,9 +1,11 @@
+#include <stdio.h>
 #include <string.h>
 #include <sys/time.h>
 #include <time.h>
 
 #include "board.h"
 #include "driver/gpio.h"
+#include "diag.h"
 #include "driver/rtc_io.h"
 #include "epaper.h"
 #include "esp_heap_caps.h"
@@ -107,6 +109,31 @@ static uint32_t fail_and_plan(void)
     return sleep_failure_backoff(n, CONFIG_ATCHOU_FALLBACK_SLEEP_SECONDS);
 }
 
+// Records why the cycle failed, draws the cause on the panel when it is new (or the user pressed
+// the key), and returns how long to sleep before trying again.
+static uint32_t fail_with(uint8_t *panel, diag_t d, const char *detail, bool force_screen)
+{
+    uint32_t sleep_s = diag_needs_user(d) ? CONFIG_ATCHOU_FALLBACK_SLEEP_SECONDS : fail_and_plan();
+    ESP_LOGW(TAG, "Failure: %s (%s)", diag_slug(d), detail);
+
+    if (force_screen || storage_get_diag() != (unsigned)d) {
+        const char *lines[4];
+        const char *title = diag_text(d, lines);
+        char retry[16], footer[64];
+        if (sleep_s >= 7200) {
+            snprintf(retry, sizeof retry, "%u h", (unsigned)(sleep_s / 3600));
+        } else {
+            snprintf(retry, sizeof retry, "%u min", (unsigned)(sleep_s / 60));
+        }
+        snprintf(footer, sizeof footer, "%s (%s) · essai dans %s", diag_slug(d), detail, retry);
+        screen_render_diag(panel, title, lines, footer);
+        epaper_display(panel);
+        epaper_enter_deepsleep();
+        storage_set_diag(d);
+    }
+    return sleep_s;
+}
+
 void app_main(void)
 {
     bool key_wake = key_woke_us();
@@ -151,8 +178,12 @@ void app_main(void)
     uint32_t sleep_s = 0;
     bool wifi_ok = wifi_sta_connect(cfg.ssid, cfg.pass, 20000) == ESP_OK;
     if (!wifi_ok) {
+        int reason = wifi_sta_last_reason();
+        diag_t d = diag_from_wifi(reason, wifi_sta_associated());
         wifi_sta_stop();
-        enter_deep_sleep(fail_and_plan());
+        char detail[24];
+        snprintf(detail, sizeof detail, "wifi %d", reason);
+        enter_deep_sleep(fail_with(panel, d, detail, key_wake));
     }
 
     if (wifi_sta_sync_time(4000) && clock_is_set()) {
@@ -160,8 +191,8 @@ void app_main(void)
     }
 
     char etag[96] = "";
-    if (!key_wake) {
-        storage_get_etag(etag, sizeof etag);  // a key press forces a redraw
+    if (!key_wake && storage_get_diag() == DIAG_NONE) {
+        storage_get_etag(etag, sizeof etag);  // a key press, or an error screen to replace, forces a redraw
     }
 
     frame_result_t res;
@@ -169,32 +200,35 @@ void app_main(void)
     int64_t fetched_us = esp_timer_get_time();
     wifi_sta_stop();
 
-    if (err != ESP_OK || res.status >= 500 || res.status == 0) {
-        enter_deep_sleep(fail_and_plan());
+    diag_t d = DIAG_NONE;
+    char detail[24] = "";
+    if (err == ESP_ERR_NOT_FOUND) {
+        d = DIAG_DNS;
+    } else if (err == ESP_ERR_INVALID_SIZE) {
+        d = DIAG_BAD_IMAGE;
+    } else if (err == ESP_ERR_INVALID_ARG) {
+        d = DIAG_CONFIG;
+    } else if (err != ESP_OK || res.status == 0) {
+        d = DIAG_CONNECT;
+    } else if (res.status != 200 && res.status != 204 && res.status != 304) {
+        d = diag_from_http(res.status);
+        snprintf(detail, sizeof detail, "HTTP %d", res.status);
     }
-
-    if (res.status == 401) {
-        if (!storage_get_auth_failed()) {
-            screen_render_message(panel, "Accès refusé", "Le jeton de ce cadre est refusé",
-                                  "par le serveur.", "Reflashez-le avec le bon jeton.");
-            epaper_display(panel);
-            epaper_enter_deepsleep();
-            storage_set_auth_failed(true);
+    if (d != DIAG_NONE) {
+        if (!detail[0]) {
+            snprintf(detail, sizeof detail, "0x%x", (unsigned)err);
         }
-        enter_deep_sleep(CONFIG_ATCHOU_FALLBACK_SLEEP_SECONDS);
+        enter_deep_sleep(fail_with(panel, d, detail, key_wake));
     }
 
     if (res.status == 200) {
+        screen_orient_picture(panel);
         epaper_display(panel);
         epaper_enter_deepsleep();
         storage_set_etag(res.etag);  // only once the image is really on the panel
     }
-    if (res.status == 200 || res.status == 204 || res.status == 304) {
-        storage_set_failures(0);
-        storage_set_auth_failed(false);
-    } else {
-        enter_deep_sleep(fail_and_plan());
-    }
+    storage_set_failures(0);
+    storage_set_diag(DIAG_NONE);
 
     // Current UTC: the system clock if set, otherwise the server's clock plus elapsed time.
     time_t now = 0, wake = 0;

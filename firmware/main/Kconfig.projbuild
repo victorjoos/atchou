@@ -20,6 +20,13 @@ menu "Atchou frame"
         help
             The device token travels in a header, so keep this off for real use.
 
+    config ATCHOU_SCREEN_ROTATE_180
+        bool "Turn everything the frame shows by 180 degrees"
+        default y
+        help
+            For a frame hung upside down. The firmware turns the pictures it downloads and the
+            screens it draws itself, and tells the server (X-Handles-Rotation) not to turn them.
+
     config ATCHOU_PORTAL_TIMEOUT_SECONDS
         int "How long the setup portal stays open (s)"
         default 600

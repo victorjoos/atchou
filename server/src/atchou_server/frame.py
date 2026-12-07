@@ -127,7 +127,7 @@ def make_router(
         """Answer 304 if the frame already has this image, else send a file or bytes (via a callable), turned if configured."""
         if cfg.frame_rotation % 360 not in (0, 180):
             raise HTTPException(500, "frame_rotation doit valoir 0 ou 180")
-        flip = cfg.frame_rotation % 360 == 180
+        flip = cfg.frame_rotation % 360 == 180 and not request.headers.get("x-handles-rotation")
         etag = f'"{etag}-r180"' if flip else f'"{etag}"'
         headers["ETag"] = etag
         if request.headers.get("if-none-match") == etag:

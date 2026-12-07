@@ -23,5 +23,6 @@ void storage_set_etag(const char *etag);
 unsigned storage_get_failures(void);
 void storage_set_failures(unsigned n);
 
-bool storage_get_auth_failed(void);
-void storage_set_auth_failed(bool failed);
+// Last failure cause drawn on the panel (a diag_t), so it is only redrawn when it changes.
+unsigned storage_get_diag(void);
+void storage_set_diag(unsigned code);

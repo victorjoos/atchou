@@ -52,6 +52,7 @@ esp_err_t storage_save_wifi(const char *ssid, const char *pass)
     if (ret == ESP_OK) ret = nvs_set_str(h, "pass", pass);
     if (ret == ESP_OK) {
         nvs_erase_key(h, "etag");  // new network: force a fresh download
+        nvs_erase_key(h, "diag");  // and a fresh diagnostic screen if it fails again
         ret = nvs_commit(h);
     }
     nvs_close(h);
@@ -67,6 +68,7 @@ esp_err_t storage_forget_wifi(void)
     }
     nvs_erase_key(h, "ssid");
     nvs_erase_key(h, "pass");
+    nvs_erase_key(h, "diag");
     ret = nvs_commit(h);
     nvs_close(h);
     return ret;
@@ -121,5 +123,5 @@ void storage_set_etag(const char *etag)
 
 unsigned storage_get_failures(void) { return get_u8("fails"); }
 void storage_set_failures(unsigned n) { set_u8("fails", n > 255 ? 255 : (uint8_t)n); }
-bool storage_get_auth_failed(void) { return get_u8("authfail") != 0; }
-void storage_set_auth_failed(bool failed) { set_u8("authfail", failed ? 1 : 0); }
+unsigned storage_get_diag(void) { return get_u8("diag"); }
+void storage_set_diag(unsigned code) { set_u8("diag", (uint8_t)code); }
