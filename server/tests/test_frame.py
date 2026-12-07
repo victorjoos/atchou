@@ -190,3 +190,13 @@ def test_frame_rotation_turns_the_image_and_changes_the_etag(tmp_path):
     # A frame that turns its own pictures (newer firmware) gets them upright.
     own = turned.get("/frame/image", headers={"X-Handles-Rotation": "1"})
     assert own.content == ab and own.headers["etag"] == upright.get("/frame/image").headers["etag"]
+
+
+def test_quantize_with_a_measured_palette_only_uses_the_six_colors():
+    import numpy as np
+    measured = [(30, 30, 40), (200, 200, 190), (210, 190, 20), (170, 40, 30), (20, 50, 120), (40, 110, 60)]
+    arr = np.full((480, 800, 3), 10, dtype=np.uint8)
+    arr[240:] = np.random.default_rng(0).integers(0, 256, (240, 800, 3), dtype=np.uint8)
+    out = imaging.quantize(Image.fromarray(arr), imaging.EditParams(mode="dither"), measured)
+    assert np.asarray(out).max() < 6
+    imaging.to_panel_buffer(out)
