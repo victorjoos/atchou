@@ -40,6 +40,16 @@ ol{{padding-left:1.4rem}} li{{margin:.6rem 0;text-wrap:pretty}}
 .qr svg{{width:9rem;height:9rem;flex:none;border-radius:.5rem}}
 .qr p{{margin:0}}
 @media (max-width:30rem){{.qr{{flex-direction:column;text-align:center}}}}
+.shot{{margin:.75rem .75rem 0 0;display:inline-block;vertical-align:top;width:11.5rem;aspect-ratio:1/1;border:3px solid var(--fg);border-radius:1.4rem;background:var(--card);padding:.9rem .75rem;box-sizing:border-box;position:relative;overflow:hidden;font-size:.72rem;line-height:1.3;pointer-events:none;user-select:none}}
+.shot b{{display:block;font-size:.8rem;margin-bottom:.4rem}}
+.shot .fake{{display:inline-block;background:var(--accent);color:var(--on-accent);padding:.45rem .8rem;border-radius:1rem;font-weight:600}}
+.shot .sheet{{position:absolute;left:.5rem;right:.5rem;bottom:.5rem;background:var(--bg);border-radius:1rem;padding:.7rem;box-shadow:0 2px 12px #0004}}
+.shot .acts{{display:flex;justify-content:flex-end;gap:.9rem;margin-top:.6rem;font-weight:600;color:var(--accent)}}
+.shot .row{{display:flex;justify-content:space-between;align-items:center;gap:.5rem;background:var(--bg);border-radius:.8rem;padding:.6rem}}
+.shot .sw{{flex:none;width:1.9rem;height:1.05rem;border-radius:.6rem;background:var(--accent);position:relative}}
+.shot .sw::after{{content:"";position:absolute;right:.15rem;top:.15rem;width:.75rem;height:.75rem;border-radius:50%;background:var(--on-accent)}}
+.shot .toast{{position:absolute;left:.5rem;right:.5rem;bottom:.6rem;background:var(--fg);color:var(--bg);border-radius:.6rem;padding:.5rem .6rem;display:flex;justify-content:space-between}}
+.demo{{color:var(--muted);font-size:.85rem;margin:.5rem 0 0}}
 </style></head><body>
 <header><img src="/favicon.svg" alt="" width="64" height="64"><h1>Atchou</h1></header>
 <p class="lead">L'application pour envoyer des photos et des dessins sur le cadre de la famille.</p>
@@ -48,11 +58,17 @@ ol{{padding-left:1.4rem}} li{{margin:.6rem 0;text-wrap:pretty}}
 </body></html>"""
 
 INSTALL = """<h2>Installation</h2>
+<p class="demo">Les images sont des illustrations : selon votre téléphone, les écrans peuvent un peu différer.</p>
 <ol>
-<li>Appuyez sur « Télécharger l'application ».</li>
-<li>Ouvrez le fichier téléchargé.</li>
-<li>Android peut afficher un avertissement : <strong>c'est normal</strong>, l'application vient de la famille. Appuyez sur « Paramètres » puis autorisez l'installation depuis cette source, et revenez en arrière.</li>
-<li>Appuyez sur « Installer ». Les mises à jour suivantes se proposent toutes seules dans l'application.</li>
+<li>Appuyez sur « Télécharger l'application ».
+<div class="shot" aria-hidden="true"><b>Atchou</b><span class="fake">Télécharger l'application</span><div class="toast"><span>atchou.apk</span><span><strong>Ouvrir</strong></span></div></div></li>
+<li>Ouvrez le fichier téléchargé.
+<div class="shot" aria-hidden="true"><b>Téléchargements</b><div class="row"><span>atchou.apk</span><span>Ouvrir</span></div></div></li>
+<li>Android peut afficher un avertissement : <strong>c'est normal</strong>, l'application vient de la famille. Appuyez sur « Paramètres » puis autorisez l'installation depuis cette source, et revenez en arrière.
+<div class="shot" aria-hidden="true"><div class="sheet"><b>Installation bloquée</b>Pour votre sécurité, votre téléphone n'est pas autorisé à installer des applications inconnues depuis cette source.<div class="acts"><span>Annuler</span><span>Paramètres</span></div></div></div>
+<div class="shot" aria-hidden="true"><b>Installer des applis inconnues</b><div class="row"><span>Autoriser depuis cette source</span><span class="sw"></span></div></div></li>
+<li>Appuyez sur « Installer ». Les mises à jour suivantes se proposent toutes seules dans l'application.
+<div class="shot" aria-hidden="true"><div class="sheet"><b>Atchou</b>Voulez-vous installer cette application ?<div class="acts"><span>Annuler</span><span>Installer</span></div></div></div></li>
 </ol>
 <div class="note"><strong>Un souci ?</strong> Si rien ne se passe, ouvrez cette page avec Chrome, puis réessayez.</div>"""
 
