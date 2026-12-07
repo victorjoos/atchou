@@ -60,6 +60,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -171,7 +178,7 @@ private fun FrameSelector(state: HistoryState, onSelect: (Int) -> Unit) {
 }
 
 @Composable
-private fun frameStatusLine(frame: FrameStatus): String {
+private fun FrameStatusLine(frame: FrameStatus, modifier: Modifier = Modifier) {
   val seen = frame.lastSeen?.let { localTime(it) }
   val minutes = seen?.let { ((System.currentTimeMillis() - it.toInstant().toEpochMilli()) / 60_000).coerceAtLeast(0) }
   val ago = minutes?.let {
@@ -182,10 +189,36 @@ private fun frameStatusLine(frame: FrameStatus): String {
       else -> stringResource(R.string.frame_ago_d, (it / (24 * 60)).toInt())
     }
   }
-  return listOfNotNull(
-    ago?.let { stringResource(R.string.frame_last_seen, it) } ?: stringResource(R.string.frame_never_seen),
-    frame.batteryPct?.let { stringResource(R.string.frame_battery, it.roundToInt()) },
-  ).joinToString(" · ")
+  Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+    Box(Modifier.size(10.dp).clip(CircleShape).background(if (frame.online) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error))
+    Text(
+      ago?.let { stringResource(R.string.frame_last_seen, it) } ?: stringResource(R.string.frame_never_seen),
+      style = MaterialTheme.typography.labelMedium,
+      modifier = Modifier.padding(start = 6.dp),
+    )
+    frame.batteryPct?.let { BatteryIcon(it, Modifier.padding(start = 8.dp)) }
+  }
+}
+
+@Composable
+private fun BatteryIcon(pct: Double, modifier: Modifier = Modifier) {
+  val level = (pct / 100).toFloat().coerceIn(0f, 1f)
+  val color = if (pct < 20) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+  val description = stringResource(R.string.frame_battery, pct.roundToInt())
+  Canvas(modifier.size(width = 22.dp, height = 12.dp).semantics { contentDescription = description }) {
+    val stroke = 1.5.dp.toPx()
+    val tip = 2.dp.toPx()
+    val bodyW = size.width - tip
+    drawRoundRect(color, size = Size(bodyW, size.height), cornerRadius = CornerRadius(2.5.dp.toPx()), style = Stroke(stroke))
+    drawRect(color, topLeft = Offset(bodyW, size.height * 0.3f), size = Size(tip, size.height * 0.4f))
+    val pad = stroke + 1.dp.toPx()
+    drawRoundRect(
+      color,
+      topLeft = Offset(pad, pad),
+      size = Size((bodyW - 2 * pad) * level, size.height - 2 * pad),
+      cornerRadius = CornerRadius(1.dp.toPx()),
+    )
+  }
 }
 
 @Composable
@@ -215,10 +248,7 @@ private fun Upcoming(state: HistoryState, viewModel: HistoryViewModel, onOpen: (
               )
             }
             if (frame != null) {
-              Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(if (frame.online) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error))
-                Text(frameStatusLine(frame), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
-              }
+              FrameStatusLine(frame, Modifier.padding(top = 4.dp))
             }
           }
         }
