@@ -60,7 +60,8 @@ def _palette_image(colors=None) -> Image.Image:
     flat: list[int] = []
     for rgb in colors or THEORETICAL:
         flat.extend(rgb)
-    flat.extend([0] * (768 - len(flat)))
+    # No padding: extra black entries would win over a measured (lighter) black and
+    # give indices beyond the six real colours.
     img = Image.new("P", (1, 1))
     img.putpalette(flat)
     return img
