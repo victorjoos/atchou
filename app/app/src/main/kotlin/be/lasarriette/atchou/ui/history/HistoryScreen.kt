@@ -2,6 +2,8 @@ package be.lasarriette.atchou.ui.history
 
 import be.lasarriette.atchou.R
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
@@ -29,6 +31,7 @@ import java.util.Locale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -193,12 +196,15 @@ private fun FrameStatusLine(frame: FrameStatus, modifier: Modifier = Modifier) {
     Box(Modifier.size(10.dp).clip(CircleShape).background(if (frame.online) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error))
     Text(
       ago?.let { stringResource(R.string.frame_last_seen, it) } ?: stringResource(R.string.frame_never_seen),
-      style = MaterialTheme.typography.labelMedium,
-      modifier = Modifier.padding(start = 6.dp),
+      style = MaterialTheme.typography.labelSmall,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      modifier = Modifier.weight(1f, fill = false).padding(start = 6.dp),
     )
     frame.batteryPct?.let {
-      BatteryIcon(it, Modifier.padding(start = 8.dp))
-      Text(stringResource(R.string.frame_battery_pct, it.roundToInt()), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 4.dp))
+      Spacer(Modifier.weight(1f))
+      Text(stringResource(R.string.frame_battery_pct, it.roundToInt()), style = MaterialTheme.typography.labelSmall)
+      BatteryIcon(it, Modifier.padding(start = 4.dp))
     }
   }
 }
@@ -232,15 +238,17 @@ private fun imageModel(url: String, authHeader: String?) =
 
 @Composable
 private fun Upcoming(state: HistoryState, viewModel: HistoryViewModel, onOpen: (Int) -> Unit) {
+  // Tiles grow with the system font size so the status line keeps fitting on one row.
+  val tileWidth = 170.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
   val byId = state.posts.associateBy { it.id }
   val current = state.schedule.current?.let { byId[it] }
   val frame = state.frames.firstOrNull { it.id == state.selectedFrame }
   val upcoming = state.schedule.items.filter { it.postId in byId }
   Column {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
       if (current != null || frame != null) {
         item(key = "current") {
-          Column(modifier = Modifier.width(200.dp)) {
+          Column(modifier = Modifier.width(tileWidth)) {
             Text(stringResource(R.string.history_now), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
             if (current != null) {
               AsyncImage(
@@ -251,15 +259,14 @@ private fun Upcoming(state: HistoryState, viewModel: HistoryViewModel, onOpen: (
               )
             }
             if (frame != null) {
-              FrameStatusLine(frame, Modifier.padding(top = 4.dp))
+              FrameStatusLine(frame, Modifier.fillMaxWidth().padding(top = 4.dp))
             }
           }
         }
       }
       itemsIndexed(upcoming) { i, item ->
         val post = byId.getValue(item.postId)
-        Column(modifier = Modifier.width(120.dp)) {
-          // Same height for every tile so the pictures line up with the current one.
+        Column(modifier = Modifier.width(tileWidth)) {
           Text(if (i == 0) stringResource(R.string.history_upcoming) else "", style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.padding(bottom = 8.dp))
           AsyncImage(
             model = imageModel(viewModel.url(post.imageUrl) + "?v=${post.imageVersion}", viewModel.authHeader()),
@@ -267,7 +274,9 @@ private fun Upcoming(state: HistoryState, viewModel: HistoryViewModel, onOpen: (
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxWidth().aspectRatio(5f / 3f).clip(MaterialTheme.shapes.small).clickable { onOpen(post.id) },
           )
-          Text(localTime(item.at)?.format(dateTime) ?: item.at, style = MaterialTheme.typography.labelSmall)
+          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            Text(localTime(item.at)?.format(dateTime) ?: item.at, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          }
         }
       }
     }
