@@ -187,3 +187,6 @@ def test_frame_rotation_turns_the_image_and_changes_the_etag(tmp_path):
     ab = upright.get("/frame/image").content
     bb = turned.get("/frame/image").content
     assert bb == imaging.flip_panel_buffer(ab) and imaging.flip_panel_buffer(bb) == ab
+    # A frame that turns its own pictures (newer firmware) gets them upright.
+    own = turned.get("/frame/image", headers={"X-Handles-Rotation": "1"})
+    assert own.content == ab and own.headers["etag"] == upright.get("/frame/image").headers["etag"]

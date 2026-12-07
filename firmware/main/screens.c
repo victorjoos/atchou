@@ -8,6 +8,7 @@
 #include "font8x8_basic.h"
 #include "font8x8_ext_latin.h"
 #include "qrcode.h"
+#include "sdkconfig.h"
 
 #define W 800
 #define H 480
@@ -18,6 +19,10 @@ static void put(uint8_t *buf, int x, int y, uint8_t color)
     if (x < 0 || x >= W || y < 0 || y >= H) {
         return;
     }
+#ifdef CONFIG_ATCHOU_SCREEN_ROTATE_180
+    x = W - 1 - x;
+    y = H - 1 - y;
+#endif
     uint8_t *p = &buf[(y * W + x) / 2];
     *p = (x & 1) ? (uint8_t)((*p & 0xF0) | color) : (uint8_t)((*p & 0x0F) | (color << 4));
 }
@@ -144,4 +149,34 @@ void screen_render_message(uint8_t *buf, const char *title, const char *l1, cons
             text(buf, 24, 100 + i * 48, 3, EPD_7IN3E_BLACK, lines[i]);
         }
     }
+}
+
+void screen_render_diag(uint8_t *buf, const char *title, const char *const lines[4],
+                        const char *footer)
+{
+    memset(buf, (EPD_7IN3E_WHITE << 4) | EPD_7IN3E_WHITE, (W * H / 2));
+    rect(buf, 0, 0, W, 56, EPD_7IN3E_RED);
+    text(buf, 24, 12, 4, EPD_7IN3E_WHITE, title);
+    for (int i = 0; i < 4; i++) {
+        if (lines[i]) {
+            text(buf, 24, 88 + i * 48, 3, EPD_7IN3E_BLACK, lines[i]);
+        }
+    }
+    rect(buf, 24, 416, W - 48, 2, EPD_7IN3E_BLACK);
+    text(buf, 24, 432, 2, EPD_7IN3E_BLACK, footer);
+}
+
+void screen_orient_picture(uint8_t *buf)
+{
+#ifdef CONFIG_ATCHOU_SCREEN_ROTATE_180
+    // Reversing the pixel order means reversing the bytes and swapping the nibbles in each.
+    size_t n = W * H / 2;
+    for (size_t i = 0; i < n / 2; i++) {
+        uint8_t a = buf[i], b = buf[n - 1 - i];
+        buf[i] = (uint8_t)((b << 4) | (b >> 4));
+        buf[n - 1 - i] = (uint8_t)((a << 4) | (a >> 4));
+    }
+#else
+    (void)buf;
+#endif
 }

@@ -18,12 +18,19 @@ static EventGroupHandle_t s_events;
 static esp_netif_t *s_netif;
 static bool s_started;
 static int s_retries;
+static int s_reason;
+static bool s_associated;
 
 static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
         esp_wifi_connect();
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_CONNECTED) {
+        s_associated = true;
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        s_associated = false;
+        s_reason = ((wifi_event_sta_disconnected_t *)data)->reason;
+        ESP_LOGW(TAG, "Wi-Fi disconnected, reason %d", s_reason);
         if (++s_retries < 5) {
             esp_wifi_connect();
         } else {
@@ -38,6 +45,8 @@ esp_err_t wifi_sta_connect(const char *ssid, const char *pass, int timeout_ms)
 {
     s_events = xEventGroupCreate();
     s_retries = 0;
+    s_reason = 0;
+    s_associated = false;
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     s_netif = esp_netif_create_default_wifi_sta();
@@ -65,6 +74,9 @@ esp_err_t wifi_sta_connect(const char *ssid, const char *pass, int timeout_ms)
     ESP_LOGW(TAG, "Wi-Fi connection to '%s' failed", ssid);
     return (bits & FAIL_BIT) ? ESP_FAIL : ESP_ERR_TIMEOUT;
 }
+
+int wifi_sta_last_reason(void) { return s_reason; }
+bool wifi_sta_associated(void) { return s_associated; }
 
 bool wifi_sta_sync_time(int timeout_ms)
 {

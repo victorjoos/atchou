@@ -6,6 +6,7 @@
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
+#include "lwip/netdb.h"
 
 static const char *TAG = "frame_client";
 
@@ -46,6 +47,21 @@ esp_err_t frame_fetch(const frame_config_t *cfg, int battery_pct, int battery_mv
     snprintf(url, sizeof url, "%.*s/frame/image?battery=%d&battery_mv=%d", (int)base_len, cfg->url,
              battery_pct, battery_mv);
 
+    // Tell "name does not resolve" apart from "server does not answer".
+    char host[128];
+    const char *h = url + (is_https ? 8 : 7);
+    size_t hl = strcspn(h, "/:");
+    if (hl > 0 && hl < sizeof host) {
+        memcpy(host, h, hl);
+        host[hl] = '\0';
+        struct addrinfo *ai = NULL;
+        if (getaddrinfo(host, NULL, NULL, &ai) != 0) {
+            ESP_LOGE(TAG, "DNS lookup of %s failed", host);
+            return ESP_ERR_NOT_FOUND;
+        }
+        freeaddrinfo(ai);
+    }
+
     esp_http_client_config_t hc = {
         .url = url,
         .timeout_ms = 20000,
@@ -62,6 +78,8 @@ esp_err_t frame_fetch(const frame_config_t *cfg, int battery_pct, int battery_mv
     char auth[128];
     snprintf(auth, sizeof auth, "Bearer %s", cfg->token);
     esp_http_client_set_header(client, "Authorization", auth);
+    // The firmware turns every picture itself (CONFIG_ATCHOU_SCREEN_ROTATE_180): the server must not.
+    esp_http_client_set_header(client, "X-Handles-Rotation", "1");
     if (etag && etag[0]) {
         esp_http_client_set_header(client, "If-None-Match", etag);
     }

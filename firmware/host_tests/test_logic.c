@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../main/diag.h"
 #include "../main/form.h"
 #include "../main/sleep_plan.h"
 
@@ -35,5 +36,20 @@ int main(void)
     assert(!form_get(body, "ss", v, sizeof v));
 
     puts("ok");
+    assert(diag_from_wifi(15, true) == DIAG_WIFI_AUTH);
+    assert(diag_from_wifi(202, false) == DIAG_WIFI_AUTH);
+    assert(diag_from_wifi(201, false) == DIAG_WIFI_NO_AP);
+    assert(diag_from_wifi(0, true) == DIAG_WIFI_NO_IP);
+    assert(diag_from_wifi(0, false) == DIAG_WIFI_FAIL);
+    assert(diag_from_http(401) == DIAG_HTTP_AUTH && diag_from_http(502) == DIAG_HTTP_SERVER);
+    assert(diag_from_http(404) == DIAG_HTTP_OTHER);
+    for (int d = DIAG_NONE; d < DIAG_COUNT; d++) {
+        const char *lines[4];
+        assert(diag_text((diag_t)d, lines) && diag_slug((diag_t)d));
+        for (int k = 0; k < 4; k++) {
+            assert(!lines[k] || strlen(lines[k]) <= 33);  // 3x font on an 800px panel
+        }
+    }
+
     return 0;
 }
