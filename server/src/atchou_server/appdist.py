@@ -67,6 +67,8 @@ INSTALL = """<h2>Installation</h2>
 <li>Android peut afficher un avertissement : <strong>c'est normal</strong>, l'application vient de la famille. Appuyez sur « Paramètres » puis autorisez l'installation depuis cette source, et revenez en arrière.
 <div class="shot" aria-hidden="true"><div class="sheet"><b>Installation bloquée</b>Pour votre sécurité, votre téléphone n'est pas autorisé à installer des applications inconnues depuis cette source.<div class="acts"><span>Annuler</span><span>Paramètres</span></div></div></div>
 <div class="shot" aria-hidden="true"><b>Installer des applis inconnues</b><div class="row"><span>Autoriser depuis cette source</span><span class="sw"></span></div></div></li>
+<li>Google Play Protect peut proposer d'analyser l'application : <strong>c'est normal aussi</strong>. Appuyez sur « Analyser l'application » (ou sur « Installer sans analyser » si l'analyse n'aboutit pas).
+<div class="shot" aria-hidden="true"><div class="sheet"><b>Analyser l'application avec Play Protect ?</b>Cette application n'a encore jamais été analysée.<div class="acts"><span>Installer sans analyser</span><span>Analyser</span></div></div></div></li>
 <li>Appuyez sur « Installer ». Les mises à jour suivantes se proposent toutes seules dans l'application.
 <div class="shot" aria-hidden="true"><div class="sheet"><b>Atchou</b>Voulez-vous installer cette application ?<div class="acts"><span>Annuler</span><span>Installer</span></div></div></div></li>
 </ol>
