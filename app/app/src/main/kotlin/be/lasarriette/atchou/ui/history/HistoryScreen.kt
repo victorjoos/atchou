@@ -19,6 +19,7 @@ import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items as rowItems
+import androidx.compose.foundation.lazy.itemsIndexed
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -121,7 +122,7 @@ fun HistoryScreen(onNewPost: () -> Unit, onOpen: (Int) -> Unit, viewModel: Histo
           verticalArrangement = Arrangement.spacedBy(12.dp),
           modifier = Modifier.fillMaxSize(),
         ) {
-          if (state.schedule.items.isNotEmpty()) {
+          if (state.schedule.items.isNotEmpty() || state.schedule.current != null) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "upcoming") {
               Upcoming(state, viewModel, onOpen)
             }
@@ -155,28 +156,22 @@ private val dateOnly = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).wit
 private fun localTime(iso: String): ZonedDateTime? =
   runCatching { Instant.parse(if (iso.endsWith("Z") || "+" in iso) iso else iso + "Z").atZone(ZoneId.systemDefault()) }.getOrNull()
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FrameSelector(state: HistoryState, onSelect: (Int?) -> Unit) {
+private fun FrameSelector(state: HistoryState, onSelect: (Int) -> Unit) {
   if (state.frames.size > 1) {
     LazyRow(
       contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      item(key = "all") {
-        FilterChip(selected = state.selectedFrame == null, onClick = { onSelect(null) }, label = { Text(stringResource(R.string.history_all_frames)) })
-      }
       rowItems(state.frames, key = { it.id }) { f ->
         FilterChip(selected = state.selectedFrame == f.id, onClick = { onSelect(f.id) }, label = { Text(f.name) })
       }
     }
   }
-  // The status of the chosen frame, or of every frame when none is chosen.
-  state.frames.filter { state.selectedFrame == null || it.id == state.selectedFrame }.forEach { FrameTicker(it) }
 }
 
 @Composable
-private fun FrameTicker(frame: FrameStatus) {
+private fun frameStatusLine(frame: FrameStatus): String {
   val seen = frame.lastSeen?.let { localTime(it) }
   val minutes = seen?.let { ((System.currentTimeMillis() - it.toInstant().toEpochMilli()) / 60_000).coerceAtLeast(0) }
   val ago = minutes?.let {
@@ -187,21 +182,10 @@ private fun FrameTicker(frame: FrameStatus) {
       else -> stringResource(R.string.frame_ago_d, (it / (24 * 60)).toInt())
     }
   }
-  Row(
-    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 16.dp, vertical = 8.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Box(Modifier.size(10.dp).clip(CircleShape).background(if (frame.online) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error))
-    Text(
-      listOfNotNull(
-        frame.name.takeIf { it.isNotBlank() },
-        ago?.let { stringResource(R.string.frame_last_seen, it) } ?: stringResource(R.string.frame_never_seen),
-        frame.batteryPct?.let { stringResource(R.string.frame_battery, it.roundToInt()) },
-      ).joinToString(" · "),
-      style = MaterialTheme.typography.labelLarge,
-      modifier = Modifier.padding(start = 8.dp),
-    )
-  }
+  return listOfNotNull(
+    ago?.let { stringResource(R.string.frame_last_seen, it) } ?: stringResource(R.string.frame_never_seen),
+    frame.batteryPct?.let { stringResource(R.string.frame_battery, it.roundToInt()) },
+  ).joinToString(" · ")
 }
 
 @Composable
@@ -213,17 +197,42 @@ private fun imageModel(url: String, authHeader: String?) =
 @Composable
 private fun Upcoming(state: HistoryState, viewModel: HistoryViewModel, onOpen: (Int) -> Unit) {
   val byId = state.posts.associateBy { it.id }
+  val current = state.schedule.current?.let { byId[it] }
+  val frame = state.frames.firstOrNull { it.id == state.selectedFrame }
+  val upcoming = state.schedule.items.filter { it.postId in byId }
   Column {
-    Text(stringResource(R.string.history_upcoming), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      rowItems(state.schedule.items.filter { it.postId in byId }) { item ->
+      if (current != null || frame != null) {
+        item(key = "current") {
+          Column(modifier = Modifier.width(200.dp)) {
+            Text(stringResource(R.string.history_now), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
+            if (current != null) {
+              AsyncImage(
+                model = imageModel(viewModel.url(current.imageUrl) + "?v=${current.imageVersion}", viewModel.authHeader()),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().aspectRatio(5f / 3f).clip(MaterialTheme.shapes.medium).clickable { onOpen(current.id) },
+              )
+            }
+            if (frame != null) {
+              Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(if (frame.online) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error))
+                Text(frameStatusLine(frame), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
+              }
+            }
+          }
+        }
+      }
+      itemsIndexed(upcoming) { i, item ->
         val post = byId.getValue(item.postId)
-        Column(modifier = Modifier.width(120.dp).clickable { onOpen(post.id) }) {
+        Column(modifier = Modifier.width(120.dp)) {
+          // Same height for every tile so the pictures line up with the current one.
+          Text(if (i == 0) stringResource(R.string.history_upcoming) else "", style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.padding(bottom = 8.dp))
           AsyncImage(
             model = imageModel(viewModel.url(post.imageUrl) + "?v=${post.imageVersion}", viewModel.authHeader()),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().aspectRatio(5f / 3f),
+            modifier = Modifier.fillMaxWidth().aspectRatio(5f / 3f).clip(MaterialTheme.shapes.small).clickable { onOpen(post.id) },
           )
           Text(localTime(item.at)?.format(dateTime) ?: item.at, style = MaterialTheme.typography.labelSmall)
         }
