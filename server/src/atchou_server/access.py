@@ -1,7 +1,7 @@
 """Which frames a post is for, and which frames and posts a signed-in user may see.
 
 A post's `frames` is a JSON list of device ids, or NULL for every frame. A user assigned to some frames
-only sees those frames and the posts sent to them; a user assigned to none (and any admin) sees all."""
+only sees those frames and the posts sent to them; a user assigned to none sees all (admins included, so an admin can test as a regular user)."""
 
 import json
 
@@ -17,9 +17,9 @@ def all_frame_ids(conn: db.Database) -> list[int]:
 
 
 def user_frame_ids(conn: db.Database, cfg, user) -> list[int]:
-    """Frames [user] may see (all of them when auth is off, for admins, or when nothing is assigned)."""
+    """Frames [user] may see (all of them when auth is off or when nothing is assigned)."""
     everything = all_frame_ids(conn)
-    if user is None or user["email"] in cfg.admin_emails:
+    if user is None:
         return everything
     mine = {r["device_id"] for r in conn.execute("SELECT device_id FROM device_users WHERE email = ?", (user["email"],))}
     return [i for i in everything if i in mine] or everything
