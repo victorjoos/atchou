@@ -5,6 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +17,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -37,6 +39,7 @@ import be.lasarriette.atchou.R
 import be.lasarriette.atchou.ui.appViewModel
 import be.lasarriette.atchou.ui.post.PostFields
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SendScreen(uri: String, drawing: Boolean, rotate: Int, crop: String?, overlay: String, onBack: () -> Unit, onDone: () -> Unit, viewModel: SendViewModel = appViewModel { SendViewModel(it) }) {
   val state by viewModel.state.collectAsStateWithLifecycle()
@@ -59,6 +62,14 @@ fun SendScreen(uri: String, drawing: Boolean, rotate: Int, crop: String?, overla
       if (state.previewLoading || (!state.hasImage && state.error == null)) CircularProgressIndicator()
     }
     Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      if (state.frames.size > 1) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+          Text(stringResource(R.string.send_frames), style = MaterialTheme.typography.titleSmall)
+          state.frames.forEach { f ->
+            FilterChip(selected = f.id in state.selectedFrames, onClick = { viewModel.toggleFrame(f.id) }, label = { Text(f.name) })
+          }
+        }
+      }
       PostFields(
         author = state.author,
         onAuthor = viewModel::setAuthor,
@@ -76,15 +87,6 @@ fun SendScreen(uri: String, drawing: Boolean, rotate: Int, crop: String?, overla
           Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.send_dither), modifier = Modifier.weight(1f))
             Switch(checked = state.mode == "dither", onCheckedChange = { viewModel.setDither(it) })
-          }
-          if (state.frames.size > 1) {
-            Text(stringResource(R.string.send_frames))
-            state.frames.forEach { f ->
-              Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = f.id in state.selectedFrames, onCheckedChange = { viewModel.toggleFrame(f.id) })
-                Text(f.name)
-              }
-            }
           }
         },
       )

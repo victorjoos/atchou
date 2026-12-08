@@ -99,7 +99,7 @@ def test_users_only_see_and_target_their_frames(tmp_path):
     assert c.put(f"/admin/devices/{b['id']}/users", json={"emails": ["nope"]}, headers=boss).status_code == 422
     assert c.put("/admin/devices/99/users", json={"emails": []}, headers=boss).status_code == 404
     assert [f["id"] for f in c.get("/frames", headers=kid).json()] == [b["id"]]
-    assert len(c.get("/frames", headers=boss).json()) == 2
+    assert len(c.get("/frames", headers=boss).json()) == 2  # an admin assigned to nothing sees all
 
     for_a = c.post("/posts", files=_png(), data={"frames": json.dumps([a["id"]])}, headers=boss).json()
     for_all = c.post("/posts", files=_png(), headers=boss).json()
@@ -116,6 +116,10 @@ def test_users_only_see_and_target_their_frames(tmp_path):
     assert c.delete(f"/posts/{for_a['id']}", headers=kid).status_code == 404
     assert c.patch(f"/posts/{for_all['id']}", json={"frames": [b["id"]]}, headers=kid).json()["frames"] == [b["id"]]
     assert [f["id"] for f in c.get("/frame-status", headers=kid).json()] == [b["id"]]
+    # Admins are filtered like anyone else once assigned, to test the regular-user experience.
+    c.put(f"/admin/devices/{a['id']}/users", json={"emails": ["boss@example.com"]}, headers=boss)
+    assert [f["id"] for f in c.get("/frames", headers=boss).json()] == [a["id"]]
+    assert ids(boss) == {for_a["id"]}
 
 
 def test_each_frame_only_shows_its_posts(tmp_path):

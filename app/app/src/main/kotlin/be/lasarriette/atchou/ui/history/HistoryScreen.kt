@@ -10,6 +10,9 @@ import coil3.request.ImageRequest
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -119,27 +122,45 @@ fun HistoryScreen(onNewPost: () -> Unit, onOpen: (Int) -> Unit, viewModel: Histo
         state.error?.let {
           Text(stringResource(R.string.history_error, it), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
         }
-        if (state.posts.isEmpty() && !state.loading && state.error == null) {
-          Column(modifier = Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.history_empty_title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-            Text(stringResource(R.string.history_empty_text), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+        val index = state.frames.indexOfFirst { it.id == state.selectedFrame }.coerceAtLeast(0)
+        val pager = rememberPagerState(initialPage = index) { state.frames.size.coerceAtLeast(1) }
+        LaunchedEffect(index, state.frames.size) { if (pager.currentPage != index) pager.animateScrollToPage(index) }
+        LaunchedEffect(pager) {
+          snapshotFlow { pager.settledPage }.collect { page ->
+            val id = state.frames.getOrNull(page)?.id
+            if (id != null && id != state.selectedFrame) viewModel.selectFrame(id)
           }
         }
-        LazyVerticalGrid(
-          columns = GridCells.Adaptive(minSize = 160.dp),
-          contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
-          horizontalArrangement = Arrangement.spacedBy(12.dp),
-          verticalArrangement = Arrangement.spacedBy(12.dp),
-          modifier = Modifier.fillMaxSize(),
-        ) {
-          if (state.schedule.items.isNotEmpty() || state.schedule.current != null) {
-            item(span = { GridItemSpan(maxLineSpan) }, key = "upcoming") {
-              Upcoming(state, viewModel, onOpen)
+        HorizontalPager(pager, modifier = Modifier.fillMaxSize()) { page ->
+          val frameId = state.frames.getOrNull(page)?.id
+          val state = state.forFrame(frameId ?: 0).copy(selectedFrame = frameId)
+          run {
+            Column {
+            if (state.posts.isEmpty() && !state.loading && state.error == null) {
+              Column(modifier = Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.history_empty_title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                Text(stringResource(R.string.history_empty_text), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+              }
             }
-          }
-          items(state.posts, key = { it.id }) { post ->
-            val planned = state.schedule.items.firstOrNull { it.postId == post.id }?.at
-            PostCard(post, planned, viewModel.url(post.imageUrl), viewModel.authHeader(), onOpen = { onOpen(post.id) })
+            LazyVerticalGrid(
+              columns = GridCells.Adaptive(minSize = 160.dp),
+              contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+              verticalArrangement = Arrangement.spacedBy(12.dp),
+              modifier = Modifier.fillMaxSize(),
+            ) {
+              if (state.schedule.items.isNotEmpty() || state.schedule.current != null) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "upcoming") {
+                  Upcoming(state, viewModel, onOpen)
+                }
+              }
+              items(state.posts, key = { it.id }) { post ->
+                val planned = state.schedule.items.firstOrNull { it.postId == post.id }?.at
+                PostCard(post, planned, viewModel.url(post.imageUrl), viewModel.authHeader(), onOpen = { onOpen(post.id) })
+              }
+            }
+
+            }
           }
         }
       }
@@ -199,10 +220,9 @@ private fun FrameStatusLine(frame: FrameStatus, modifier: Modifier = Modifier) {
       style = MaterialTheme.typography.labelSmall,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
-      modifier = Modifier.weight(1f, fill = false).padding(start = 6.dp),
+      modifier = Modifier.weight(1f).padding(start = 6.dp),
     )
     frame.batteryPct?.let {
-      Spacer(Modifier.weight(1f))
       Text(stringResource(R.string.frame_battery_pct, it.roundToInt()), style = MaterialTheme.typography.labelSmall)
       BatteryIcon(it, Modifier.padding(start = 4.dp))
     }
