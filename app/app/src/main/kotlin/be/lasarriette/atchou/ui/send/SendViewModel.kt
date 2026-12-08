@@ -4,9 +4,11 @@ import be.lasarriette.atchou.R
 import android.app.Application
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import be.lasarriette.atchou.AtchouApp
+import be.lasarriette.atchou.CropResult
 import be.lasarriette.atchou.data.Frame
 import be.lasarriette.atchou.data.HttpException
 import be.lasarriette.atchou.data.PostOptions
@@ -47,6 +49,7 @@ class SendViewModel(app: Application) : AndroidViewModel(app) {
   private var isDrawing = false
   private var overlay = "[]"
   private var image: ByteArray? = null
+  private var extras: List<CropResult> = emptyList()
   private var previewJob: Job? = null
   private var imageWidth = 1
   private var imageHeight = 1
@@ -62,7 +65,8 @@ class SendViewModel(app: Application) : AndroidViewModel(app) {
     }
   }
 
-  fun onPicked(uri: Uri, drawing: Boolean = false, rotate: Int = 0, crop: String? = null, overlay: String = "[]") {
+  fun onPicked(uri: Uri, drawing: Boolean = false, rotate: Int = 0, crop: String? = null, overlay: String = "[]", more: List<CropResult> = emptyList()) {
+    extras = more
     this.overlay = overlay
     // Drawings use the exact palette: dithering would add noise to flat colors.
     isDrawing = drawing
@@ -166,21 +170,27 @@ class SendViewModel(app: Application) : AndroidViewModel(app) {
     viewModelScope.launch {
       _state.update { it.copy(sending = true, error = null) }
       try {
-        atchou.api.createPost(img, options())
+        val base = options()
+        submit(img, base)
+        // Gallery batch: the other images keep their own framing but share every other option.
+        for (x in extras) {
+          submit(loadForUpload(getApplication(), x.uri.toUri()), base.copy(rotate = x.rotate, crop = x.crop, overlay = x.overlay))
+        }
         atchou.settings.lastAuthor = _state.value.author.trim()
         _state.update { it.copy(sending = false, done = true) }
-      } catch (e: IOException) {
-        if (e is HttpException && e.permanent) {
-          _state.update { it.copy(sending = false, error = getApplication<Application>().getString(R.string.send_error_send, e.message)) }
-        } else {
-          // Offline or server down: keep the post on the phone and let the outbox retry it.
-          atchou.outbox.enqueue(img, options())
-          atchou.settings.lastAuthor = _state.value.author.trim()
-          _state.update { it.copy(sending = false, done = true) }
-        }
       } catch (e: Exception) {
         _state.update { it.copy(sending = false, error = getApplication<Application>().getString(R.string.send_error_send, e.message)) }
       }
+    }
+  }
+
+  /** Uploads one post; offline or server down keeps it on the phone for the outbox to retry. */
+  private suspend fun submit(bytes: ByteArray, options: PostOptions) {
+    try {
+      atchou.api.createPost(bytes, options)
+    } catch (e: IOException) {
+      if (e is HttpException && e.permanent) throw e
+      atchou.outbox.enqueue(bytes, options)
     }
   }
 }

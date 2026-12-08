@@ -98,4 +98,8 @@
         <item quantity="one">%1$d publication en attente de connexion</item>
         <item quantity="other">%1$d publications en attente de connexion</item>
     </plurals>
+    <plurals name="send_more_photos">
+        <item quantity="one">+ %1$d autre photo, avec les mêmes options</item>
+        <item quantity="other">+ %1$d autres photos, avec les mêmes options</item>
+    </plurals>
 </resources>

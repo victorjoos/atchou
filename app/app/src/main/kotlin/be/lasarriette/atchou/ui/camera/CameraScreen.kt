@@ -68,8 +68,10 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import java.io.File
 
+private const val GALLERY_MAX = 10
+
 @Composable
-fun CameraScreen(onImage: (String, Boolean) -> Unit, onHistory: () -> Unit) {
+fun CameraScreen(onImage: (String, Boolean) -> Unit, onGallery: (List<String>) -> Unit, onHistory: () -> Unit) {
   val context = LocalContext.current
   var hasPermission by remember {
     mutableStateOf(
@@ -81,8 +83,8 @@ fun CameraScreen(onImage: (String, Boolean) -> Unit, onHistory: () -> Unit) {
     hasPermission = it
     permissionAsked = true
   }
-  val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
-    uri?.let { onImage(it.toString(), false) }
+  val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(GALLERY_MAX)) { uris: List<Uri> ->
+    if (uris.isNotEmpty()) onGallery(uris.map { it.toString() })
   }
   val pickFromGallery = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
