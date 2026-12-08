@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -37,14 +38,15 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import be.lasarriette.atchou.R
 import be.lasarriette.atchou.ui.appViewModel
+import be.lasarriette.atchou.CropResult
 import be.lasarriette.atchou.ui.post.PostFields
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SendScreen(uri: String, drawing: Boolean, rotate: Int, crop: String?, overlay: String, onBack: () -> Unit, onDone: () -> Unit, viewModel: SendViewModel = appViewModel { SendViewModel(it) }) {
+fun SendScreen(uri: String, drawing: Boolean, rotate: Int, crop: String?, overlay: String, more: List<CropResult>, onBack: () -> Unit, onDone: () -> Unit, viewModel: SendViewModel = appViewModel { SendViewModel(it) }) {
   val state by viewModel.state.collectAsStateWithLifecycle()
 
-  LaunchedEffect(uri) { viewModel.onPicked(uri.toUri(), drawing, rotate, crop, overlay) }
+  LaunchedEffect(uri) { viewModel.onPicked(uri.toUri(), drawing, rotate, crop, overlay, more) }
   LaunchedEffect(state.done) { if (state.done) onDone() }
 
   // Same layout as the edit screen of an existing post: the framing was already chosen on the previous screen.
@@ -62,6 +64,9 @@ fun SendScreen(uri: String, drawing: Boolean, rotate: Int, crop: String?, overla
       if (state.previewLoading || (!state.hasImage && state.error == null)) CircularProgressIndicator()
     }
     Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      if (more.isNotEmpty()) {
+        Text(pluralStringResource(R.plurals.send_more_photos, more.size, more.size), style = MaterialTheme.typography.titleSmall)
+      }
       if (state.frames.size > 1) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
           Text(stringResource(R.string.send_frames), style = MaterialTheme.typography.titleSmall)
