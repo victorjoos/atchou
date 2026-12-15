@@ -393,6 +393,13 @@ async function newView() {
 }
 
 // ---------- admin ----------
+const xIcon = () => {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("width", "14"); svg.setAttribute("height", "14"); svg.setAttribute("aria-hidden", "true");
+  const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  p.setAttribute("d", "M3.5 3.5l9 9m0-9l-9 9"); p.setAttribute("stroke", "currentColor"); p.setAttribute("stroke-width", "1.8"); p.setAttribute("stroke-linecap", "round"); p.setAttribute("fill", "none");
+  svg.append(p); return svg;
+};
 async function adminView() {
   if (!state.admin) { render(h("p", { class: "error" }, "Réservé aux administrateurs.")); return; }
   const o = await api("/admin/overview");
@@ -400,13 +407,20 @@ async function adminView() {
   const run = async (fn) => { err.textContent = ""; try { await fn(); route(); } catch (e) { if (!(e instanceof AuthError)) err.textContent = e.message; } };
   const save = (patch) => run(() => api("/admin/settings", { method: "PUT", json: patch }));
   const st = o.settings;
+  const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+  const when = (iso) => new Date(iso).toLocaleString("fr-BE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const field = (label, control, hint) => h("div", { class: "field" }, h("label", {}, label, control), hint && h("p", { class: "muted small" }, hint));
+  const section = (id, title, lead, ...kids) => h("section", { class: "admin-section", id: `adm-${id}` },
+    h("div", { class: "section-head" }, h("h2", {}, title), lead && h("p", { class: "muted" }, lead)), kids.flat(Infinity));
 
+  // ----- frames -----
   const tokenBox = h("div");
-  const devName = h("input", { placeholder: "Nom du cadre (ex. salon)" });
+  const devName = h("input", { placeholder: "ex. salon", "aria-label": "Nom du nouveau cadre", autocomplete: "off" });
+  const isRecent = (d) => d.last_seen && Date.now() - new Date(d.last_seen) < 36e5 * 24;
   const devices = o.devices.map((d) => {
     const picked = new Set(d.users);
     const people = [...new Set([...st.allowed_emails, ...picked])];
-    const summary = h("div", { class: "muted small", "aria-live": "polite" });
+    const summary = h("p", { class: "muted small", "aria-live": "polite" });
     const showSummary = () => { summary.textContent = picked.size ? `Seuls ${picked.size > 1 ? "ces utilisateurs voient" : "cet utilisateur voit"} ce cadre. Les administrateurs voient tout.` : "Aucun utilisateur choisi : tous les utilisateurs voient ce cadre."; };
     showSummary();
     const chip = (email) => {
@@ -420,101 +434,135 @@ async function adminView() {
       });
       return b;
     };
-    return h("div", { class: "card" }, h("div", { class: "row between" },
-      h("div", {}, h("strong", {}, d.name), h("div", { class: "muted small" },
-        `${ago(d.last_seen)}`, d.battery_pct != null && ` · ${Math.round(d.battery_pct)} % (${d.battery_mv} mV)`,
-        d.expected_wake && ` · prochain réveil ${cap(fmtDayTime.format(new Date(d.expected_wake)))}`)),
-      h("button", { class: "danger", onclick: () => confirm(`Révoquer le cadre « ${d.name} » ? Il ne pourra plus se connecter.`) && run(() => api(`/admin/devices/${d.id}`, { method: "DELETE" })) }, "Révoquer")),
-      h("div", { class: "muted small", style: "margin-top:.8rem" }, "Qui voit ce cadre ?"),
-      people.length ? h("div", { class: "chips", role: "group", "aria-label": `Utilisateurs de ${d.name}`, style: "margin:.4rem 0" }, people.map(chip))
-        : h("p", { class: "muted small" }, "Ajoutez d’abord des adresses e-mail autorisées ci-dessous."),
+    return h("div", { class: "card device" },
+      h("div", { class: "row between" },
+        h("div", {},
+          h("div", { class: "device-name" }, h("span", { class: isRecent(d) ? "dot" : d.last_seen ? "dot off" : "dot idle", "aria-hidden": "true" }), h("strong", {}, d.name)),
+          h("div", { class: "badges" },
+            h("span", { class: "badge" }, ago(d.last_seen)),
+            d.battery_pct != null && h("span", { class: "badge" }, `Batterie ${Math.round(d.battery_pct)} % · ${d.battery_mv} mV`),
+            d.expected_wake && h("span", { class: "badge" }, `Réveil ${cap(fmtDayTime.format(new Date(d.expected_wake)))}`))),
+        h("button", { class: "danger", onclick: () => confirm(`Révoquer le cadre « ${d.name} » ? Il ne pourra plus se connecter.`) && run(() => api(`/admin/devices/${d.id}`, { method: "DELETE" })) }, "Révoquer")),
+      h("h3", {}, "Qui voit ce cadre ?"),
+      people.length ? h("div", { class: "chips", role: "group", "aria-label": `Utilisateurs de ${d.name}` }, people.map(chip))
+        : h("p", { class: "muted small" }, "Ajoutez d’abord des adresses e-mail autorisées dans « Accès »."),
       summary);
   });
   const addDevice = async () => {
     err.textContent = "";
     try {
       const r = await api("/admin/devices", { method: "POST", json: { name: devName.value } });
-      tokenBox.replaceChildren(h("div", { class: "card" }, h("strong", {}, `Jeton du cadre « ${r.name} »`),
+      tokenBox.replaceChildren(h("div", { class: "card token-card" }, h("strong", {}, `Jeton du cadre « ${r.name} »`),
         h("p", { class: "muted small" }, "Copiez-le maintenant : il ne sera plus affiché."), h("div", { class: "token" }, r.token),
-        h("div", { class: "row", style: "margin-top:.6rem" },
+        h("div", { class: "row" },
           h("button", { class: "quiet", onclick: () => navigator.clipboard?.writeText(r.token) }, "Copier"),
           h("button", { class: "quiet", onclick: () => route() }, "Terminé"))));
     } catch (e) { err.textContent = e.message; }
   };
 
+  // ----- lists (emails, children, slots) -----
   const listEditor = (title, items, key, placeholder, fixed = [], type = "text") => {
     const input = h("input", { placeholder, type, "aria-label": title });
     const add = () => input.value.trim() && save({ [key]: [...items, input.value.trim()] });
     input.addEventListener("keydown", (e) => e.key === "Enter" && add());
-    return h("div", { class: "card" }, h("strong", {}, title),
-      h("div", { class: "chips", style: "margin:.6rem 0" },
-        fixed.map((v) => h("span", { class: "badge teal" }, `${v} (admin)`)),
-        items.map((v) => h("button", { class: "chip", title: "Retirer", onclick: () => save({ [key]: items.filter((x) => x !== v) }) }, `${v} ✕`))),
-      h("div", { class: "row" }, input, h("button", { class: "quiet", onclick: add }, "Ajouter")));
+    return h("div", { class: "card" }, h("h3", {}, title),
+      h("div", { class: "chips" },
+        fixed.map((v) => h("span", { class: "chip fixed" }, v, h("span", { class: "badge teal" }, "admin"))),
+        items.filter((v) => !fixed.includes(v)).map((v) => h("button", { class: "chip removable", title: "Retirer", "aria-label": `Retirer ${v}`, onclick: () => (key !== "allowed_emails" || confirm(`Retirer ${v} ? Cette personne ne pourra plus se connecter.`)) && save({ [key]: items.filter((x) => x !== v) }) }, v, xIcon())),
+        !fixed.length && !items.length && h("span", { class: "muted small" }, "Aucun pour l’instant.")),
+      h("div", { class: "row add-row" }, input, h("button", { class: "quiet", onclick: add }, "Ajouter")));
   };
 
+  // ----- planning -----
   const f = {
-    ws: h("input", { type: "time", value: st.window_start }), we: h("input", { type: "time", value: st.window_end }),
+    ws: h("input", { type: "time", lang: "fr", value: st.window_start }), we: h("input", { type: "time", lang: "fr", value: st.window_end }),
     busy: h("input", { type: "number", min: 5, max: 1440, value: st.busy_interval_min }),
     decay: h("input", { type: "number", min: 1, max: 36500, value: st.decay_half_life_days }),
   };
-  const nTitle = h("input", { placeholder: "Titre", maxlength: 100, "aria-label": "Titre de la notification" });
-  const nBody = h("textarea", { placeholder: "Message", maxlength: 500, rows: 3, "aria-label": "Message de la notification" });
-  const nTo = h("select", { "aria-label": "Destinataire" }, h("option", { value: "" }, "Tous les utilisateurs"),
-    [...new Set([...st.allowed_emails, ...o.admin_emails])].map((e) => h("option", { value: e }, `${e} (${o.push_users[e] || 0} appareil${(o.push_users[e] || 0) > 1 ? "s" : ""})`)));
+
+  // ----- notifications -----
+  const nTitle = h("input", { maxlength: 100, placeholder: "ex. Nouvelle version disponible" });
+  const nBody = h("textarea", { maxlength: 500, rows: 3, placeholder: "Votre message" });
+  const count = h("span", { class: "muted small" }, "0 / 500");
+  nBody.addEventListener("input", () => (count.textContent = `${nBody.value.length} / 500`));
+  const devCount = (e) => o.push_users[e] || 0;
+  const nTo = h("select", {}, h("option", { value: "" }, "Tous les utilisateurs"),
+    [...new Set([...st.allowed_emails, ...o.admin_emails])].map((e) => h("option", { value: e }, `${e} (${plural(devCount(e), "appareil", "appareils")})`)));
   const nResult = h("p", { class: "muted small", "aria-live": "polite" });
-  const nHistory = h("div", { class: "muted small" });
-  const loadNotifs = () => api("/admin/notifications").then((rows) => nHistory.replaceChildren(...rows.slice(0, 5).map((n) =>
-    h("div", {}, `${new Date(n.created_at).toLocaleString("fr-BE")} · ${n.target_email || "tous"} · « ${n.title} » · ${n.sent} envoyée(s)${n.failed ? `, ${n.failed} échec(s)` : ""}`)))).catch(() => {});
+  const nHistory = h("div", { class: "history" });
+  const loadNotifs = () => api("/admin/notifications").then((rows) => nHistory.replaceChildren(
+    rows.length ? h("h3", {}, "Derniers envois") : null,
+    ...rows.slice(0, 5).map((n) => h("div", { class: "history-item" },
+      h("div", { class: "row between" }, h("strong", {}, n.title), h("span", { class: "muted small" }, when(n.created_at))),
+      h("div", { class: "badges" },
+        h("span", { class: "badge" }, n.target_email || "Tous les utilisateurs"),
+        h("span", { class: n.sent ? "badge teal" : "badge" }, n.sent ? plural(n.sent, "envoyée", "envoyées") : "Aucun appareil"),
+        n.failed ? h("span", { class: "badge bad" }, plural(n.failed, "échec", "échecs")) : null)))
+  )).catch(() => {});
   const sendNotif = async () => {
     err.textContent = ""; nResult.textContent = "";
     try {
       const r = await api("/admin/notifications", { method: "POST", json: { title: nTitle.value, body: nBody.value, email: nTo.value || null } });
-      nResult.textContent = r.sent ? `Envoyée à ${r.sent} appareil${r.sent > 1 ? "s" : ""}${r.failed ? ` (${r.failed} échec(s))` : ""}.` : "Aucun appareil enregistré pour ce destinataire.";
-      nTitle.value = nBody.value = ""; loadNotifs();
+      nResult.textContent = r.sent ? `Envoyée à ${plural(r.sent, "appareil", "appareils")}${r.failed ? ` (${plural(r.failed, "échec", "échecs")})` : ""}.` : "Aucun appareil enregistré pour ce destinataire.";
+      nTitle.value = nBody.value = ""; count.textContent = "0 / 500"; loadNotifs();
     } catch (e) { if (!(e instanceof AuthError)) err.textContent = e.message; }
   };
+
+  // ----- server + log -----
   const sizeMb = (o.stats.data_bytes / 1e6).toFixed(1);
   const logBox = h("div");
+  const logFilters = ["", "/frame"].map((only, i) => h("button", { class: "chip", type: "button", "aria-pressed": String(i === 1), onclick: () => loadLog(only) }, only ? "Cadre seulement" : "Tout"));
   const loadLog = async (only) => {
+    logFilters.forEach((b, i) => b.setAttribute("aria-pressed", String(!!i === !!only)));
     logBox.replaceChildren(h("p", { class: "muted" }, "Chargement…"));
     try {
       const rows = await api(`/admin/log?lines=80${only ? `&only=${encodeURIComponent(only)}` : ""}`);
-      logBox.replaceChildren(rows.length ? h("div", { style: "overflow-x:auto" }, h("table", {},
+      logBox.replaceChildren(rows.length ? h("div", { class: "table-wrap" }, h("table", {},
         h("thead", {}, h("tr", {}, ["Heure", "Requête", "Code", "Durée", "Appareil"].map((t) => h("th", {}, t)))),
         h("tbody", {}, rows.map((r) => h("tr", {}, h("td", {}, new Date(r.ts * 1000).toLocaleString("fr-BE")),
-          h("td", {}, `${r.method} ${r.uri}`), h("td", { class: r.status >= 400 ? "error" : "" }, r.status), h("td", {}, `${r.ms} ms`), h("td", { class: "muted" }, r.ua || r.ip)))))) : h("p", { class: "muted" }, "Aucune entrée."));
+          h("td", { class: "mono" }, `${r.method} ${r.uri}`), h("td", { class: r.status >= 400 ? "error" : "" }, r.status), h("td", {}, `${r.ms} ms`), h("td", { class: "muted" }, r.ua || r.ip)))))) : h("p", { class: "muted" }, "Aucune entrée."));
     } catch (e) { logBox.replaceChildren(h("p", { class: "error" }, e.message)); }
   };
 
+  const sections = [
+    ["frames", "Cadres"], ["notifs", "Notifications"], ["access", "Accès"], ["schedule", "Planning"], ["server", "Serveur"], ["log", "Journal"],
+  ];
+  const subnav = h("div", { class: "subnav", role: "navigation", "aria-label": "Sections de l’administration" },
+    sections.map(([id, label]) => h("button", { class: "chip", type: "button", onclick: () => document.getElementById(`adm-${id}`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }) }, label)));
+
   render(
-    h("h1", {}, "Administration"), err,
-    h("h2", {}, "Cadres"), devices.length ? devices : h("p", { class: "muted" }, "Aucun cadre enregistré."),
-    h("div", { class: "row" }, devName, h("button", { onclick: addDevice }, "Ajouter un cadre")), tokenBox,
-    h("h2", {}, "Notifications"),
-    o.push_enabled ? h("div", { class: "card" }, nTitle, nBody, nTo, h("div", { class: "row", style: "margin-top:.6rem" }, h("button", { onclick: sendNotif }, "Envoyer")), nResult, nHistory)
-      : h("p", { class: "muted" }, "Notifications non configurées : ajoutez un compte de service Firebase (voir le README du serveur)."),
-    h("h2", {}, "Accès"),
-    listEditor("Adresses e-mail autorisées", st.allowed_emails, "allowed_emails", "prenom@gmail.com", o.admin_emails, "email"),
-    h("h2", {}, "Prénoms des enfants"),
-    listEditor("Suggestions « dessiné par »", st.children, "children", "Prénom"),
-    h("h2", {}, "Planning"),
-    listEditor("Heures de rotation les jours calmes", st.slots, "slots", "HH:MM", [], "time"),
-    h("div", { class: "card" },
-      h("label", {}, "Le cadre ne change d’image qu’entre"), h("div", { class: "row" }, f.ws, "et", f.we),
-      h("label", {}, "Intervalle de réveil quand des images attendent (minutes)"), f.busy,
-      h("label", {}, "Demi-vie de la rotation (jours)"), f.decay,
-      h("p", { class: "muted small" }, "Plus la demi-vie est courte, plus les images récentes sont favorisées."),
-      h("button", { onclick: () => save({ window_start: f.ws.value, window_end: f.we.value, busy_interval_min: +f.busy.value, decay_half_life_days: +f.decay.value }) }, "Enregistrer le planning")),
-    h("h2", {}, "Serveur"),
-    h("div", { class: "card" },
-      h("div", {}, `${o.stats.posts} publications · ${o.stats.shown} déjà affichées · ${o.stats.pinned} épinglées`),
-      h("div", { class: "muted small" }, o.stats.by_sender.map((s) => `${s.sender} : ${s.n}`).join(" · ")),
-      h("div", { class: "muted small" }, `Données : ${sizeMb} Mo · démarré le ${new Date(o.stats.started_at).toLocaleString("fr-BE")}`)),
-    h("h2", {}, "Journal d’accès"),
-    o.log_available
-      ? [h("div", { class: "row" }, h("button", { class: "quiet", onclick: () => loadLog("") }, "Tout"), h("button", { class: "quiet", onclick: () => loadLog("/frame") }, "Cadre seulement")), logBox]
-      : h("p", { class: "muted" }, "Journal indisponible sur ce serveur."));
+    h("h1", {}, "Administration"), subnav, err,
+    section("frames", "Cadres", "Les cadres photo connectés et les personnes qui les voient.",
+      devices.length ? devices : h("p", { class: "muted" }, "Aucun cadre enregistré."),
+      h("div", { class: "card" }, h("h3", {}, "Nouveau cadre"),
+        h("div", { class: "row add-row" }, devName, h("button", { onclick: addDevice }, "Ajouter un cadre"))), tokenBox),
+    section("notifs", "Notifications", "Envoyez un message sur les téléphones de la famille.",
+      o.push_enabled ? h("div", { class: "card" },
+        field("Destinataire", nTo),
+        field("Titre", nTitle),
+        field("Message", nBody), h("div", { class: "counter" }, count),
+        h("div", { class: "row" }, h("button", { onclick: sendNotif }, "Envoyer la notification")), nResult, nHistory)
+        : h("p", { class: "muted" }, "Notifications non configurées : ajoutez un compte de service Firebase (voir le README du serveur).")),
+    section("access", "Accès", "Qui peut se connecter, et les prénoms proposés pour « dessiné par ».",
+      h("div", { class: "two-col" },
+        listEditor("Adresses e-mail autorisées", st.allowed_emails, "allowed_emails", "prenom@gmail.com", o.admin_emails, "email"),
+        listEditor("Prénoms des enfants", st.children, "children", "Prénom"))),
+    section("schedule", "Planning", "Quand le cadre change d’image.",
+      h("div", { class: "two-col" },
+        listEditor("Heures de rotation les jours calmes", st.slots, "slots", "HH:MM", [], "time"),
+        h("div", { class: "card" }, h("h3", {}, "Réglages"),
+          field("Le cadre ne change d’image qu’entre", h("div", { class: "row" }, f.ws, "et", f.we)),
+          field("Intervalle de réveil quand des images attendent (minutes)", f.busy),
+          field("Demi-vie de la rotation (jours)", f.decay, "Plus la demi-vie est courte, plus les images récentes sont favorisées."),
+          h("button", { onclick: () => save({ window_start: f.ws.value, window_end: f.we.value, busy_interval_min: +f.busy.value, decay_half_life_days: +f.decay.value }) }, "Enregistrer le planning")))),
+    section("server", "Serveur", null,
+      h("div", { class: "card" },
+        h("dl", { class: "facts" }, [[o.stats.posts, "publications"], [o.stats.shown, "déjà affichées"], [o.stats.pinned, "épinglées"], [`${sizeMb} Mo`, "de données"]].map(([v, l]) => h("div", {}, h("dd", {}, String(v)), h("dt", { class: "muted small" }, l)))),
+        o.stats.by_sender.length > 0 && h("div", { class: "badges" }, o.stats.by_sender.map((s) => h("span", { class: "badge" }, `${s.sender} : ${s.n}`))),
+        h("p", { class: "muted small" }, `Démarré le ${new Date(o.stats.started_at).toLocaleString("fr-BE")}`))),
+    section("log", "Journal d’accès", "Les dernières requêtes reçues par le serveur.",
+      o.log_available ? [h("div", { class: "chips", role: "group", "aria-label": "Filtre du journal" }, logFilters), logBox]
+        : h("p", { class: "muted" }, "Journal indisponible sur ce serveur.")));
   if (o.log_available) loadLog("/frame");
   if (o.push_enabled) loadNotifs();
 }
