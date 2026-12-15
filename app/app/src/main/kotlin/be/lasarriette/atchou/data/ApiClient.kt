@@ -234,6 +234,11 @@ class ApiClient(
     execute(req).use { json.decodeFromString(it.body!!.string()) }
   }
 
+  suspend fun registerPushToken(token: String) = withContext(Dispatchers.IO) {
+    val body = """{"token":"$token"}""".toRequestBody("application/json".toMediaType())
+    execute(Request.Builder().url(url("/push/token")).put(body).build()).close()
+  }
+
   suspend fun deletePost(id: Int) = withContext(Dispatchers.IO) {
     execute(Request.Builder().url(url("/posts/$id")).delete().build()).close()
   }

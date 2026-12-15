@@ -4,6 +4,10 @@ plugins {
   alias(libs.plugins.kotlin.serialization)
 }
 
+// Push notifications need app/google-services.json from the Firebase console (not committed, see server/README.md).
+// Without it the app builds and runs, it just never receives notifications.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 android {
   namespace = "be.lasarriette.atchou"
   compileSdk { version = release(37) }
@@ -118,6 +122,10 @@ dependencies {
   implementation(libs.androidx.credentials)
   implementation(libs.androidx.credentials.play.services.auth)
   implementation(libs.googleid)
+
+  // Push notifications (FCM)
+  implementation(platform(libs.firebase.bom))
+  implementation(libs.firebase.messaging)
 
   // Navigation
   implementation(libs.androidx.navigation3.ui)

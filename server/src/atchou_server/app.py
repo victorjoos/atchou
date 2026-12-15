@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from PIL import UnidentifiedImageError
 from pydantic import BaseModel
 
-from . import access, admin, scheduler, schedule as schedule_api, appdist, auth, db, frame, imaging, panels
+from . import access, admin, scheduler, schedule as schedule_api, appdist, auth, db, frame, imaging, panels, push
 from .config import Config
 
 class PostUpdate(BaseModel):
@@ -61,7 +61,7 @@ def _load(upload_bytes: bytes):
         raise HTTPException(400, "image invalide")
 
 
-def create_app(data_dir: Path | None = None, config: Config | None = None, now_fn=None, rng=None, google_verifier=None) -> FastAPI:
+def create_app(data_dir: Path | None = None, config: Config | None = None, now_fn=None, rng=None, google_verifier=None, push_sender=None) -> FastAPI:
     data_dir = Path(data_dir or os.environ.get("ATCHOU_DATA_DIR", "data"))
     (data_dir / "posts").mkdir(parents=True, exist_ok=True)
     conn = db.connect(data_dir / "atchou.sqlite")
@@ -75,7 +75,9 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
     rng = rng or random.Random()
     app.include_router(frame.make_router(conn, data_dir, cfg, now_fn, rng))
     app.include_router(schedule_api.make_router(conn, cfg, now_fn, rng, require_user))
-    app.include_router(admin.make_router(conn, cfg, data_dir, require_user, now_fn, now_fn()))
+    sender = push_sender or push.make_sender(cfg)
+    app.include_router(push.make_router(conn, require_user))
+    app.include_router(admin.make_router(conn, cfg, data_dir, require_user, now_fn, now_fn(), sender))
     app.mount("/web", StaticFiles(directory=Path(__file__).parent / "static" / "web", html=True), name="web")
 
     def post_dir(post_id: int) -> Path:

@@ -44,6 +44,15 @@ The server serves a web app at `/web/` (history, upcoming, send a photo, admin).
 
 Each frame has its own rotation and shows only the posts sent to it. In the admin page, assign users (emails) to each frame: a user assigned to some frames only sees those frames and their posts, and a user assigned to none (and every admin) sees all frames. When sending, users with several frames pick the target frames (default: all of theirs); the API takes `frames` (JSON list of frame ids) on `POST /posts` and `PATCH /posts/{id}`, and `GET /frames` lists the frames the user may send to.
 
+## Push notifications
+
+Admins can send a notification to everyone or to one user from the admin page (Notifications), or with `POST /admin/notifications {"title", "body", "email"}` (`email` omitted/null = everyone). The Android app registers its Firebase Cloud Messaging token per signed-in user with `PUT /push/token {"token"}`; tokens FCM reports as unregistered are dropped. Sent notifications are logged (last 20 on the admin page).
+
+Setup (without it the admin page says notifications are not configured and sends return 503):
+1. Create a Firebase project and add the Android app(s): `be.lasarriette.atchou` and, for debug builds, `be.lasarriette.atchou.debug`.
+2. Download `google-services.json` to `app/app/google-services.json` (git-ignored) and rebuild the app; without it the app builds but receives nothing. For release builds, store it base64-encoded in the GitHub secret `GOOGLE_SERVICES_JSON_BASE64` (see `deploy/README.md`).
+3. Firebase console → Project settings → Service accounts → generate a private key; put the JSON on the server (with Ansible: `deploy/ansible/firebase-service-account.json`, deployed automatically, see `deploy/README.md`) and set `ATCHOU_FCM_SERVICE_ACCOUNT=/data/firebase-service-account.json` or `[push] service_account` in `config.toml`.
+
 ## Frame API and scheduling
 
 Register a frame (prints its token once; only a hash is stored):

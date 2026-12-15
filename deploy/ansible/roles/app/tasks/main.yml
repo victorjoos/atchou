@@ -37,6 +37,24 @@
     mode: "0640"
   notify: Restart atchou
 
+- name: Is there a Firebase service account to deploy?
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ playbook_dir }}/firebase-service-account.json"
+  register: fcm_key
+
+- name: Firebase service account for push notifications (optional, from deploy/ansible/firebase-service-account.json)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/firebase-service-account.json"
+    dest: /opt/atchou/firebase-service-account.json
+    # Read by the service user inside the container only.
+    owner: "10001"
+    group: "10001"
+    mode: "0400"
+  when: fcm_key.stat.exists
+  notify: Restart atchou
+
 - name: Compose file
   ansible.builtin.template:
     src: docker-compose.yml.j2

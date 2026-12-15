@@ -17,6 +17,8 @@ cp vars.example.yml vars.yml             # domain, tokens, B2, restic password
 cp ../../server/config.example.toml config.toml   # children, allowed emails, google_client_id
 ansible-galaxy collection install -r requirements.yml
 ```
+Optional, for push notifications: save the Firebase service-account key as `deploy/ansible/firebase-service-account.json` (git-ignored; Firebase console → Project settings → Service accounts). The `app` role copies it to `/opt/atchou/` (mode 0400, owned by the container user 10001), mounts it read-only and sets `ATCHOU_FCM_SERVICE_ACCOUNT`; without the file, notifications stay disabled.
+
 Keep the restic password somewhere safe: without it the backups are unrecoverable.
 
 ## First-time setup (fresh VPS, root only)
@@ -56,6 +58,7 @@ The playbook is idempotent: re-run it to update the image or the config.
   (`HTTP 204` = no post to show yet, `HTTP 200` = image received). Use a separate token for the real frame.
   New token: `ssh <user>@<vps> 'cd /opt/atchou && sudo docker compose exec atchou python -m atchou_server.cli add-device <name>'` (shown only once).
 - In the app, set the server URL to `https://atchou.lasarriette.be`.
+- Notifications: the release APK needs `google-services.json` (see below); the debug app id `be.lasarriette.atchou.debug` needs its own Android app in Firebase.
 - The Google Android client must include the SHA-1 of the release signing key.
 
 ## Publishing a new app version
@@ -69,6 +72,9 @@ The playbook is idempotent: re-run it to update the image or the config.
    cd ../deploy/ansible && ansible-playbook site.yml -e @vars.yml --tags app
    ```
    (the APK is stored in `/opt/atchou/data/app`, no container restart needed).
+
+## Release APK and Firebase
+The workflow `.github/workflows/app-apk.yml` writes `app/app/google-services.json` from the GitHub secret `GOOGLE_SERVICES_JSON_BASE64` (`base64 -w0 google-services.json`, add under Settings → Secrets → Actions). The file is git-ignored by design; if the secret is missing the build continues without push support (warning).
 
 ## Backups and restore
 Systemd timer `atchou-backup.timer` (03:30): consistent SQLite snapshot + `posts/`, retention 14 daily / 8 weekly / 12 monthly.

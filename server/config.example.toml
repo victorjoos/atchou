@@ -25,3 +25,7 @@ s_curve_midpoint = 0.5           # where shadows end and highlights begin
 s_curve_shadow_boost = 0.0       # lift dark tones, 0..1
 s_curve_highlight_compress = 0.0 # higher = keep more detail in highlights (less contrast at the top)
 saturation = 1.0                 # 1.2 offsets the muted panel colors
+
+# Push notifications (Firebase Cloud Messaging); see README. Or set ATCHOU_FCM_SERVICE_ACCOUNT.
+# [push]
+# service_account = "/data/firebase-service-account.json"

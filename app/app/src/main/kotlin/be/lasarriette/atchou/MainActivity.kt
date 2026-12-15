@@ -1,10 +1,13 @@
 package be.lasarriette.atchou
 
+import android.Manifest
 import android.content.Intent
+import android.os.Build
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +29,9 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
 
     if (savedInstanceState == null) readShared(intent)
+    if (Build.VERSION.SDK_INT >= 33) {
+      registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
     enableEdgeToEdge()
     setContent {
       AtchouTheme {

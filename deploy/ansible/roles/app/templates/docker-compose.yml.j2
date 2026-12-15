@@ -5,10 +5,16 @@ services:
     environment:
       ATCHOU_DATA_DIR: /data
       ATCHOU_CONFIG: /config/config.toml
+{% if fcm_key.stat.exists %}
+      ATCHOU_FCM_SERVICE_ACCOUNT: /config/firebase-service-account.json
+{% endif %}
     volumes:
       - ./data:/data
       - ./config.toml:/config/config.toml:ro
       - ./caddy-logs:/caddy-logs:ro
+{% if fcm_key.stat.exists %}
+      - ./firebase-service-account.json:/config/firebase-service-account.json:ro
+{% endif %}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/auth/config')"]
       interval: 30s

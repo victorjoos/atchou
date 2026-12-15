@@ -11,7 +11,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
-from . import access, db
+from . import access, db, push
 from . import frame
 from .config import Config, _time
 
@@ -83,6 +83,13 @@ class SettingsUpdate(BaseModel):
     decay_half_life_days: float | None = None
 
 
+class Notification(BaseModel):
+    title: str
+    body: str
+    # None sends to every user.
+    email: str | None = None
+
+
 class NewDevice(BaseModel):
     name: str
 
@@ -123,7 +130,7 @@ def read_log(path: Path, lines: int, only: str) -> list[dict]:
     return out
 
 
-def make_router(conn: db.Database, cfg: Config, data_dir: Path, require_user, now_fn, started) -> APIRouter:
+def make_router(conn: db.Database, cfg: Config, data_dir: Path, require_user, now_fn, started, sender=None) -> APIRouter:
     router = APIRouter(prefix="/admin")
     log_path = Path(os.environ.get("ATCHOU_ACCESS_LOG", "/caddy-logs/access.log"))
     settings_file = data_dir / "settings.json"
@@ -154,6 +161,9 @@ def make_router(conn: db.Database, cfg: Config, data_dir: Path, require_user, no
             "devices": devices,
             "settings": current_settings(cfg),
             "admin_emails": list(cfg.admin_emails),
+            "push_enabled": sender is not None,
+            "push_users": {r["email"]: r["n"] for r in conn.execute(
+                "SELECT email, COUNT(*) AS n FROM push_tokens GROUP BY email")},
             "log_available": log_path.is_file(),
             "stats": {
                 "posts": count(),
@@ -210,6 +220,27 @@ def make_router(conn: db.Database, cfg: Config, data_dir: Path, require_user, no
         tmp.write_text(json.dumps(current_settings(cfg), indent=2), encoding="utf-8")
         tmp.replace(settings_file)
         return current_settings(cfg)
+
+    @router.post("/notifications", status_code=201)
+    def send_notification(body: Notification, admin=Depends(require_admin)):
+        title, text = body.title.strip(), body.body.strip()
+        email = body.email.strip().lower() if body.email else None
+        if not title or not text:
+            raise HTTPException(422, "le titre et le message sont obligatoires")
+        if len(title) > 100 or len(text) > 500:
+            raise HTTPException(422, "titre limité à 100 caractères, message à 500")
+        if sender is None:
+            raise HTTPException(503, "les notifications ne sont pas configurées sur ce serveur")
+        sent, failed = push.deliver(conn, sender, title, text, email)
+        cur = conn.execute(
+            "INSERT INTO notifications (title, body, target_email, sent_by, sent, failed) VALUES (?,?,?,?,?,?)",
+            (title, text, email, admin["email"] if admin else "", sent, failed))
+        conn.commit()
+        return {"id": cur.lastrowid, "sent": sent, "failed": failed}
+
+    @router.get("/notifications", dependencies=[Depends(require_admin)])
+    def notifications():
+        return [dict(r) for r in conn.execute("SELECT * FROM notifications ORDER BY id DESC LIMIT 20")]
 
     @router.get("/log", dependencies=[Depends(require_admin)])
     def log(lines: int = Query(100, ge=1, le=500), only: str = Query("", max_length=40)):

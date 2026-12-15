@@ -26,6 +26,9 @@ _Last updated: 2026-11-20_
 - History screen: grid, delete, pull-to-refresh, server-URL setting.
 - Tested end to end in the emulator against the local server.
 
+**Push notifications (server-originated)**
+- Admin page can notify all users or one user (FCM HTTP v1, `server/README.md#push-notifications`); the app registers its token per user and shows notifications. Needs Firebase setup (`google-services.json` + service account); untested against real FCM. Local-event notifications are not done yet.
+
 ## Next
 
 1. **6. Editor:** adjustable crop, rotate, brightness/contrast, show-on date, pin, exclude from rotation (needs PATCH in the app's API client and history controls).

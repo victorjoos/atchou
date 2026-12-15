@@ -458,6 +458,22 @@ async function adminView() {
     busy: h("input", { type: "number", min: 5, max: 1440, value: st.busy_interval_min }),
     decay: h("input", { type: "number", min: 1, max: 36500, value: st.decay_half_life_days }),
   };
+  const nTitle = h("input", { placeholder: "Titre", maxlength: 100, "aria-label": "Titre de la notification" });
+  const nBody = h("textarea", { placeholder: "Message", maxlength: 500, rows: 3, "aria-label": "Message de la notification" });
+  const nTo = h("select", { "aria-label": "Destinataire" }, h("option", { value: "" }, "Tous les utilisateurs"),
+    [...new Set([...st.allowed_emails, ...o.admin_emails])].map((e) => h("option", { value: e }, `${e} (${o.push_users[e] || 0} appareil${(o.push_users[e] || 0) > 1 ? "s" : ""})`)));
+  const nResult = h("p", { class: "muted small", "aria-live": "polite" });
+  const nHistory = h("div", { class: "muted small" });
+  const loadNotifs = () => api("/admin/notifications").then((rows) => nHistory.replaceChildren(...rows.slice(0, 5).map((n) =>
+    h("div", {}, `${new Date(n.created_at).toLocaleString("fr-BE")} · ${n.target_email || "tous"} · « ${n.title} » · ${n.sent} envoyée(s)${n.failed ? `, ${n.failed} échec(s)` : ""}`)))).catch(() => {});
+  const sendNotif = async () => {
+    err.textContent = ""; nResult.textContent = "";
+    try {
+      const r = await api("/admin/notifications", { method: "POST", json: { title: nTitle.value, body: nBody.value, email: nTo.value || null } });
+      nResult.textContent = r.sent ? `Envoyée à ${r.sent} appareil${r.sent > 1 ? "s" : ""}${r.failed ? ` (${r.failed} échec(s))` : ""}.` : "Aucun appareil enregistré pour ce destinataire.";
+      nTitle.value = nBody.value = ""; loadNotifs();
+    } catch (e) { if (!(e instanceof AuthError)) err.textContent = e.message; }
+  };
   const sizeMb = (o.stats.data_bytes / 1e6).toFixed(1);
   const logBox = h("div");
   const loadLog = async (only) => {
@@ -475,6 +491,9 @@ async function adminView() {
     h("h1", {}, "Administration"), err,
     h("h2", {}, "Cadres"), devices.length ? devices : h("p", { class: "muted" }, "Aucun cadre enregistré."),
     h("div", { class: "row" }, devName, h("button", { onclick: addDevice }, "Ajouter un cadre")), tokenBox,
+    h("h2", {}, "Notifications"),
+    o.push_enabled ? h("div", { class: "card" }, nTitle, nBody, nTo, h("div", { class: "row", style: "margin-top:.6rem" }, h("button", { onclick: sendNotif }, "Envoyer")), nResult, nHistory)
+      : h("p", { class: "muted" }, "Notifications non configurées : ajoutez un compte de service Firebase (voir le README du serveur)."),
     h("h2", {}, "Accès"),
     listEditor("Adresses e-mail autorisées", st.allowed_emails, "allowed_emails", "prenom@gmail.com", o.admin_emails, "email"),
     h("h2", {}, "Prénoms des enfants"),
@@ -497,6 +516,7 @@ async function adminView() {
       ? [h("div", { class: "row" }, h("button", { class: "quiet", onclick: () => loadLog("") }, "Tout"), h("button", { class: "quiet", onclick: () => loadLog("/frame") }, "Cadre seulement")), logBox]
       : h("p", { class: "muted" }, "Journal indisponible sur ce serveur."));
   if (o.log_available) loadLog("/frame");
+  if (o.push_enabled) loadNotifs();
 }
 
 // ---------- router ----------

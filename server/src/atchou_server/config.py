@@ -51,6 +51,8 @@ class Config:
     s_curve_shadow_boost: float = 0.0
     s_curve_highlight_compress: float = 0.0
     saturation: float = 1.0
+    # Firebase service-account JSON used to send push notifications; empty disables them.
+    fcm_service_account: str = ""
 
     @property
     def tone(self) -> imaging.Tone:
@@ -97,6 +99,7 @@ class Config:
             min_wake_min=int(pick("ATCHOU_MIN_WAKE_MIN", sched.get("min_wake_min"), d.min_wake_min)),
             max_wake_min=int(pick("ATCHOU_MAX_WAKE_MIN", sched.get("max_wake_min"), d.max_wake_min)),
             decay_half_life_days=float(pick("ATCHOU_DECAY_HALF_LIFE_DAYS", sched.get("decay_half_life_days"), d.decay_half_life_days)),
+            fcm_service_account=pick("ATCHOU_FCM_SERVICE_ACCOUNT", raw.get("push", {}).get("service_account"), d.fcm_service_account),
             frame_rotation=int(pick("ATCHOU_FRAME_ROTATION", raw.get("frame", {}).get("rotation"), d.frame_rotation)),
             **{
                 key: float(pick(f"ATCHOU_{key.upper()}", raw.get("frame", {}).get(key), getattr(d, key)))
