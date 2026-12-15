@@ -57,7 +57,7 @@ fun MainNavigation(shared: List<Uri> = emptyList(), onSharedHandled: () -> Unit 
       entryProvider {
         entry<Camera> {
           CameraScreen(
-            onImage = { uri, drawing -> backStack.add(if (drawing) Send(uri, true) else Crop(uri)) },
+            onImage = { uri, drawing -> backStack.add(Crop(uri, drawing = drawing)) },
             onGallery = { uris -> backStack.add(Crop(uris.first(), uris.drop(1))) },
             onHistory = { backStack.add(History) },
           )
@@ -76,8 +76,8 @@ fun MainNavigation(shared: List<Uri> = emptyList(), onSharedHandled: () -> Unit 
             onNext = { rotate, crop, overlay ->
               val all = key.done + CropResult(key.uri, rotate, crop, overlay)
               backStack.add(
-                if (key.rest.isEmpty()) Send(all[0].uri, false, all[0].rotate, all[0].crop, all[0].overlay, all.drop(1))
-                else Crop(key.rest.first(), key.rest.drop(1), all),
+                if (key.rest.isEmpty()) Send(all[0].uri, key.drawing, all[0].rotate, all[0].crop, all[0].overlay, all.drop(1))
+                else Crop(key.rest.first(), key.rest.drop(1), all, key.drawing),
               )
             },
           )

@@ -21,7 +21,7 @@ _Last updated: 2026-11-20_
 - Camera screen is portrait-locked; labels and crop box rotate with the phone.
 - Gallery picker as a secondary option.
 - Google Sign-In (Credential Manager) gate and session-token handling; history shows the sender. Not yet tried against real Google (needs a client ID); open servers still work.
-- Photo/Dessin toggle: Dessin launches the ML Kit Document Scanner (auto-detect, manual corners, flatten); result goes to the send screen with dithering off and the server's `drawing` mode (exact palette, paper levelled to white). Verified in the emulator (before the `drawing` mode was added).
+- Photo/Dessin toggle: Dessin launches the ML Kit Document Scanner (auto-detect, manual corners, flatten); the result goes through the same crop, rotate and overlay editor as a photo, then to the send screen with dithering off and the server's `drawing` mode (exact palette, paper levelled to white).
 - Send screen: server-rendered preview, author chips + free text, author-overlay and dither toggles.
 - History screen: grid, delete, pull-to-refresh, server-URL setting.
 - Tested end to end in the emulator against the local server.
