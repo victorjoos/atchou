@@ -51,7 +51,7 @@ Admins can send a notification to everyone or to one user from the admin page (N
 Setup (without it the admin page says notifications are not configured and sends return 503):
 1. Create a Firebase project and add the Android app(s): `be.lasarriette.atchou` and, for debug builds, `be.lasarriette.atchou.debug`.
 2. Download `google-services.json` to `app/app/google-services.json` (git-ignored) and rebuild the app; without it the app builds but receives nothing. For release builds, store it base64-encoded in the GitHub secret `GOOGLE_SERVICES_JSON_BASE64` (see `deploy/README.md`).
-3. Firebase console → Project settings → Service accounts → generate a private key; put the JSON on the server (with Ansible: `deploy/ansible/firebase-service-account.json`, deployed automatically, see `deploy/README.md`) and set `ATCHOU_FCM_SERVICE_ACCOUNT=/data/firebase-service-account.json` or `[push] service_account` in `config.toml`.
+3. Create a restricted service account with only `roles/firebasecloudmessaging.admin` and a JSON key for it (commands in `deploy/README.md`; avoid the broad default `firebase-adminsdk` account); put the JSON on the server (with Ansible: `deploy/ansible/firebase-service-account.json`, deployed automatically, see `deploy/README.md`) and set `ATCHOU_FCM_SERVICE_ACCOUNT=/data/firebase-service-account.json` or `[push] service_account` in `config.toml`.
 
 ## Frame API and scheduling
 

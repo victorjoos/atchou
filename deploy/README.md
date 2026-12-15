@@ -17,7 +17,16 @@ cp vars.example.yml vars.yml             # domain, tokens, B2, restic password
 cp ../../server/config.example.toml config.toml   # children, allowed emails, google_client_id
 ansible-galaxy collection install -r requirements.yml
 ```
-Optional, for push notifications: save the Firebase service-account key as `deploy/ansible/firebase-service-account.json` (git-ignored; Firebase console → Project settings → Service accounts). The `app` role copies it to `/opt/atchou/` (mode 0400, owned by the container user 10001), mounts it read-only and sets `ATCHOU_FCM_SERVICE_ACCOUNT`; without the file, notifications stay disabled.
+Use a restricted service account rather than the default `firebase-adminsdk` one (which has broad project access): create `atchou-fcm-sender` with only the role **Firebase Cloud Messaging API Admin** (`roles/firebasecloudmessaging.admin`, enough to send):
+```sh
+P=atchou-lasarriette
+gcloud iam service-accounts create atchou-fcm-sender --project $P --display-name "Atchou FCM sender"
+gcloud projects add-iam-policy-binding $P --member serviceAccount:atchou-fcm-sender@$P.iam.gserviceaccount.com --role roles/firebasecloudmessaging.admin
+gcloud iam service-accounts keys create deploy/ansible/firebase-service-account.json --iam-account atchou-fcm-sender@$P.iam.gserviceaccount.com
+```
+Then delete the old `firebase-adminsdk` key (Cloud console → IAM & Admin → Service accounts → Keys).
+
+Optional, for push notifications: save the service-account key as `deploy/ansible/firebase-service-account.json` (git-ignored; Firebase console → Project settings → Service accounts). The `app` role copies it to `/opt/atchou/` (mode 0400, owned by the container user 10001), mounts it read-only and sets `ATCHOU_FCM_SERVICE_ACCOUNT`; without the file, notifications stay disabled.
 
 Keep the restic password somewhere safe: without it the backups are unrecoverable.
 
