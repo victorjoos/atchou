@@ -11,6 +11,13 @@
     # Matches the uid/gid of the user inside the image.
     - { path: /opt/atchou/data, owner: "10001", group: "10001", mode: "0750" }
 
+- name: Access log readable by the app container (Caddy creates it 0600 by default)
+  ansible.builtin.file:
+    path: /opt/atchou/caddy-logs/access.log
+    mode: "0644"
+    state: file
+  failed_when: false
+
 - name: Published APK directory (served at /app/atchou.apk, see deploy/README.md)
   ansible.builtin.file:
     path: /opt/atchou/data/app

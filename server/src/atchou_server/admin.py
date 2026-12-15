@@ -165,6 +165,7 @@ def make_router(conn: db.Database, cfg: Config, data_dir: Path, require_user, no
             "push_users": {r["email"]: r["n"] for r in conn.execute(
                 "SELECT email, COUNT(*) AS n FROM push_tokens GROUP BY email")},
             "log_available": log_path.is_file(),
+            "log_readable": os.access(log_path, os.R_OK),
             "stats": {
                 "posts": count(),
                 "shown": count("shown_at IS NOT NULL"),

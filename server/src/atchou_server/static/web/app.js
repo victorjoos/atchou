@@ -561,9 +561,10 @@ async function adminView() {
         o.stats.by_sender.length > 0 && h("div", { class: "badges" }, o.stats.by_sender.map((s) => h("span", { class: "badge" }, `${s.sender} : ${s.n}`))),
         h("p", { class: "muted small" }, `Démarré le ${new Date(o.stats.started_at).toLocaleString("fr-BE")}`))),
     section("log", "Journal d’accès", "Les dernières requêtes reçues par le serveur.",
-      o.log_available ? [h("div", { class: "chips", role: "group", "aria-label": "Filtre du journal" }, logFilters), logBox]
+      o.log_available && !o.log_readable ? h("p", { class: "error" }, "Le journal existe mais le serveur n’a pas le droit de le lire (vérifiez ses permissions).")
+      : o.log_available ? [h("div", { class: "chips", role: "group", "aria-label": "Filtre du journal" }, logFilters), logBox]
         : h("p", { class: "muted" }, "Journal indisponible sur ce serveur.")));
-  if (o.log_available) loadLog("/frame");
+  if (o.log_available && o.log_readable) loadLog("/frame");
   if (o.push_enabled) loadNotifs();
 }
 
