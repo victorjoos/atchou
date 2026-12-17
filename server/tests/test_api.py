@@ -172,3 +172,24 @@ def test_shared_connection_survives_parallel_requests(tmp_path):
 
     with ThreadPoolExecutor(16) as ex:
         assert set(ex.map(work, range(900))) == {5}
+
+
+def test_delete_is_per_frame(client, tmp_path):
+    import sqlite3
+    raw = sqlite3.connect(tmp_path / "atchou.sqlite")
+    for i in (1, 2, 3):
+        raw.execute("INSERT INTO devices (name, token_hash) VALUES (?, ?)", (f"f{i}", f"h{i}"))
+    raw.commit()
+    raw.close()
+    post = client.post("/posts", files={"image": ("a.jpg", photo(), "image/jpeg")}).json()  # every frame
+    assert post["frames"] is None
+    assert client.delete(f"/posts/{post['id']}?frame=2").status_code == 204
+    assert client.get(f"/posts/{post['id']}").json()["frames"] == [1, 3]
+    assert client.get("/posts?frame=2").json() == []
+    assert [p["id"] for p in client.get("/posts?frame=1").json()] == [post["id"]]
+    assert client.delete(f"/posts/{post['id']}?frame=9").status_code == 404
+    assert client.delete(f"/posts/{post['id']}?frame=1").status_code == 204
+    assert client.get(f"/posts/{post['id']}/image").status_code == 200
+    assert client.delete(f"/posts/{post['id']}?frame=3").status_code == 204
+    assert client.get(f"/posts/{post['id']}").status_code == 404
+    assert not (tmp_path / "posts" / str(post["id"])).exists()

@@ -147,7 +147,7 @@ async function historyView() {
       p.shown_at && h("span", { class: "badge teal" }, "Affichée"),
       !p.shown_at && when && h("span", { class: "badge teal" }, `Prévue ${showOnLabel(p.show_on?.includes("T") ? p.show_on : when)}`),
     ];
-    return h("button", { class: "post", onclick: () => editDialog(p, reload) },
+    return h("button", { class: "post", onclick: () => editDialog(p, reload, frames.find((f) => f.id === fid)) },
       pic(p.image_url, "", `Publication de ${p.sender}`),
       h("div", { class: "body" },
         h("div", {}, p.created_at.slice(0, 10), p.sender && ` · envoyé par ${p.sender}`),
@@ -187,7 +187,8 @@ function frameLine(f) {
 
 // ---------- edit dialog ----------
 function localDate(iso) { return iso ? iso.slice(0, 10) : ""; }
-async function editDialog(post, onChange) {
+// [frame]: the frame being viewed; deleting only removes the post from it (none: from every frame).
+async function editDialog(post, onChange, frame) {
   const authors = await api("/authors").catch(() => []);
   const [d0, t0] = (post.show_on || "").split("T");
   const f = {
@@ -216,8 +217,12 @@ async function editDialog(post, onChange) {
     } catch (e) { err.textContent = e.message; }
   };
   const del = async () => {
-    if (!confirm("Supprimer cette publication ? Elle sera supprimée pour tout le monde.")) return;
-    try { await api(`/posts/${post.id}`, { method: "DELETE" }); dialog.close(); onChange(); } catch (e) { err.textContent = e.message; }
+    const others = post.frames === null || post.frames.length > 1;
+    const msg = frame
+      ? `Supprimer cette publication du cadre « ${frame.name} » ?${others ? " Les autres cadres la gardent." : ""}`
+      : "Supprimer cette publication de tous les cadres ?";
+    if (!confirm(msg)) return;
+    try { await api(`/posts/${post.id}${frame ? `?frame=${frame.id}` : ""}`, { method: "DELETE" }); dialog.close(); onChange(); } catch (e) { err.textContent = e.message; }
   };
   const img = h("img", { class: "big", alt: `Publication de ${post.sender}` });
   imageUrl(post.image_url).then((u) => (img.src = u));
@@ -254,7 +259,7 @@ async function upcomingView() {
     items.length
       ? h("div", { class: "upcoming" }, items.map((i) => {
           const p = byId.get(i.post_id);
-          return h("button", { class: "item", onclick: () => editDialog(p, () => route()) },
+          return h("button", { class: "item", onclick: () => editDialog(p, () => route(), frames.find((f) => f.id === fid)) },
             pic(p.image_url, "", ""),
             h("div", {}, h("strong", {}, cap(fmtDayTime.format(new Date(i.at)))),
               h("div", { class: "muted small" }, i.kind === "queue" ? "Nouvelle image" : "Au hasard dans la rotation", p.sender && ` · ${p.sender}`)));

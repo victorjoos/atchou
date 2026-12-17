@@ -65,7 +65,8 @@
     <string name="history_new_post">Nouvelle publication</string>
     <string name="history_error">Impossible de charger les publications. Tirez vers le bas pour réessayer.</string>
     <string name="history_delete_title">Supprimer cette publication ?</string>
-    <string name="history_delete_text">Elle sera supprimée pour tout le monde.</string>
+    <string name="history_delete_text">Elle sera supprimée de tous les cadres.</string>
+    <string name="history_delete_text_frame">Elle sera supprimée du cadre « %1$s ». Les autres cadres la gardent.</string>
     <string name="history_delete">Supprimer</string>
     <string name="history_cancel">Annuler</string>
     <string name="history_server_url">Adresse du serveur</string>

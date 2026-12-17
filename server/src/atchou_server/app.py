@@ -226,8 +226,19 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
         return row_to_dict(get_row(post_id, user))
 
     @app.delete("/posts/{post_id}", status_code=204)
-    def delete_post(post_id: int, user=Depends(require_user)):
-        get_row(post_id, user)
+    def delete_post(post_id: int, frame: int | None = None, user=Depends(require_user)):
+        """Removes the post from [frame] only (default: every frame the user sees); the post itself goes once no frame has it."""
+        row = get_row(post_id, user)
+        allowed = access.user_frame_ids(conn, cfg, user)
+        if frame is not None and frame not in allowed:
+            raise HTTPException(404, "cadre introuvable")
+        remaining = access.without_frames(conn, row["frames"], [frame] if frame is not None else allowed)
+        if remaining:
+            conn.execute("UPDATE posts SET frames = ? WHERE id = ?", (json.dumps(remaining), post_id))
+            for f in ([frame] if frame is not None else allowed):
+                conn.execute("DELETE FROM post_shown WHERE post_id = ? AND device_id = ?", (post_id, f))
+            conn.commit()
+            return
         conn.execute("DELETE FROM posts WHERE id = ?", (post_id,))
         conn.execute("DELETE FROM post_shown WHERE post_id = ?", (post_id,))
         conn.commit()

@@ -26,6 +26,8 @@ data class Post(
   @SerialName("image_url") val imageUrl: String,
   val overlay: List<OverlayItem> = emptyList(),
   val params: PostParams = PostParams(),
+  /** Frames that have this post; null means every frame. */
+  val frames: List<Int>? = null,
 ) {
   val isDrawing get() = params.mode == "drawing"
 
@@ -239,7 +241,8 @@ class ApiClient(
     execute(Request.Builder().url(url("/push/token")).put(body).build()).close()
   }
 
-  suspend fun deletePost(id: Int) = withContext(Dispatchers.IO) {
-    execute(Request.Builder().url(url("/posts/$id")).delete().build()).close()
+  /** Removes the post from [frame] only; null removes it from every frame the user sees. */
+  suspend fun deletePost(id: Int, frame: Int? = null) = withContext(Dispatchers.IO) {
+    execute(Request.Builder().url(url("/posts/$id" + (frame?.let { "?frame=$it" } ?: ""))).delete().build()).close()
   }
 }

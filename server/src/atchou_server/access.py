@@ -42,6 +42,12 @@ def targets(conn: db.Database, allowed: list[int], chosen) -> str | None:
     return None if set(ids) == set(all_frame_ids(conn)) else json.dumps(sorted(ids))
 
 
+def without_frames(conn: db.Database, raw, removed: list[int]) -> list[int]:
+    """The explicit frame ids left on a post (stored as [raw]) once [removed] are taken off it; empty means nobody has it."""
+    frames = all_frame_ids(conn) if parse_frames(raw) is None else parse_frames(raw)
+    return sorted(i for i in frames if i not in removed)
+
+
 def posts_for_device(conn: db.Database, device_id: int) -> list[dict]:
     """The posts meant for this frame, with `shown_at` as seen by this frame."""
     shown = {r["post_id"]: r["shown_at"] for r in conn.execute("SELECT post_id, shown_at FROM post_shown WHERE device_id = ?", (device_id,))}

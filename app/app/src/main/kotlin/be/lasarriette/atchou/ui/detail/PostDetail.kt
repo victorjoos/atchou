@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import be.lasarriette.atchou.AtchouApp
 import be.lasarriette.atchou.R
+import be.lasarriette.atchou.data.Frame
 import be.lasarriette.atchou.data.OverlayItem
 import be.lasarriette.atchou.data.Post
 import be.lasarriette.atchou.data.PostEdit
@@ -79,6 +80,8 @@ data class DetailState(
   val busy: Boolean = false,
   val error: String? = null,
   val saved: Boolean = false,
+  /** The frame the post is deleted from (the one shown in the history); null when there is a single frame. */
+  val frame: Frame? = null,
 )
 
 class PostDetailViewModel(app: Application) : AndroidViewModel(app) {
@@ -93,6 +96,10 @@ class PostDetailViewModel(app: Application) : AndroidViewModel(app) {
   fun load(id: Int) {
     viewModelScope.launch {
       runCatching { atchou.api.authors() }.onSuccess { a -> _state.update { it.copy(authors = a) } }
+      runCatching { atchou.api.frames() }.onSuccess { list ->
+        val frame = list.firstOrNull { it.id == atchou.settings.historyFrame } ?: list.firstOrNull()
+        _state.update { it.copy(frame = frame.takeIf { list.size > 1 }) }
+      }
       try {
         _state.update { it.copy(post = atchou.api.getPost(id), error = null) }
       } catch (e: Exception) {
@@ -119,7 +126,7 @@ class PostDetailViewModel(app: Application) : AndroidViewModel(app) {
   fun delete(id: Int) {
     viewModelScope.launch {
       try {
-        atchou.api.deletePost(id)
+        atchou.api.deletePost(id, _state.value.frame?.id)
         _state.update { it.copy(saved = true) }
       } catch (e: Exception) {
         _state.update { it.copy(error = e.message ?: e.javaClass.simpleName) }
@@ -167,7 +174,10 @@ fun PostDetailScreen(
         AlertDialog(
           onDismissRequest = { confirmDelete = false },
           title = { Text(stringResource(R.string.history_delete_title)) },
-          text = { Text(stringResource(R.string.history_delete_text)) },
+          text = {
+            val frame = state.frame
+            Text(if (frame == null) stringResource(R.string.history_delete_text) else stringResource(R.string.history_delete_text_frame, frame.name))
+          },
           confirmButton = { TextButton(onClick = { confirmDelete = false; viewModel.delete(post.id) }) { Text(stringResource(R.string.history_delete)) } },
           dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.history_cancel)) } },
         )
