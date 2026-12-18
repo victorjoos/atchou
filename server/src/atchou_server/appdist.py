@@ -49,12 +49,14 @@ ol{{padding-left:1.4rem}} li{{margin:.6rem 0;text-wrap:pretty}}
 .shot .sw{{flex:none;width:1.9rem;height:1.05rem;border-radius:.6rem;background:var(--accent);position:relative}}
 .shot .sw::after{{content:"";position:absolute;right:.15rem;top:.15rem;width:.75rem;height:.75rem;border-radius:50%;background:var(--on-accent)}}
 .shot .toast{{position:absolute;left:.5rem;right:.5rem;bottom:.6rem;background:var(--fg);color:var(--bg);border-radius:.6rem;padding:.5rem .6rem;display:flex;justify-content:space-between}}
+footer{{margin-top:3rem;font-size:.95rem}} footer a{{color:var(--muted)}}
 .demo{{color:var(--muted);font-size:.85rem;margin:.5rem 0 0}}
 </style></head><body>
 <header><img src="/favicon.svg" alt="" width="64" height="64"><h1>Atchou</h1></header>
 <p class="lead">L'application pour envoyer des photos et des dessins sur le cadre de la famille.</p>
 <p class="web">Sans installer : <a href="/web/">ouvrir la version web</a></p>
 {body}
+<footer><a href="/privacy">Politique de confidentialité</a> · <a href="/privacy?lang=en">Privacy policy</a></footer>
 </body></html>"""
 
 INSTALL = """<h2>Installation</h2>

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
@@ -49,6 +51,7 @@ fun AuthGate(content: @Composable () -> Unit) {
 @Composable
 private fun SignInScreen(atchou: AtchouApp) {
   val context = LocalContext.current
+  val uriHandler = LocalUriHandler.current
   val scope = rememberCoroutineScope()
   var error by remember { mutableStateOf<String?>(null) }
   var busy by remember { mutableStateOf(false) }
@@ -88,5 +91,6 @@ private fun SignInScreen(atchou: AtchouApp) {
     Text(stringResource(R.string.auth_text))
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     Button(onClick = ::signIn, enabled = !busy) { Text(stringResource(R.string.auth_sign_in)) }
+    TextButton(onClick = { uriHandler.openUri(atchou.settings.serverUrl + "/privacy") }) { Text(stringResource(R.string.auth_privacy)) }
   }
 }

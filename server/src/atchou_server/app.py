@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from PIL import UnidentifiedImageError
 from pydantic import BaseModel
 
-from . import access, admin, scheduler, schedule as schedule_api, appdist, auth, db, frame, imaging, panels, push
+from . import access, admin, scheduler, schedule as schedule_api, appdist, auth, db, frame, imaging, panels, privacy, push
 from .config import Config
 
 class PostUpdate(BaseModel):
@@ -71,6 +71,7 @@ def create_app(data_dir: Path | None = None, config: Config | None = None, now_f
     auth_router, require_user = auth.make_auth(cfg, data_dir, google_verifier or auth.verify_google_token)
     app.include_router(auth_router)
     app.include_router(appdist.make_router(data_dir))
+    app.include_router(privacy.make_router())
     now_fn = now_fn or (lambda: datetime.now(timezone.utc))
     rng = rng or random.Random()
     app.include_router(frame.make_router(conn, data_dir, cfg, now_fn, rng))

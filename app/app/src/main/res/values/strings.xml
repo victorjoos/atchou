@@ -57,6 +57,7 @@
     <string name="auth_title">Connexion</string>
     <string name="auth_text">Connectez-vous avec votre compte Google pour envoyer des images au cadre.</string>
     <string name="auth_sign_in">Se connecter avec Google</string>
+    <string name="auth_privacy">Politique de confidentialité</string>
     <string name="auth_not_configured">Le serveur n’a pas d’identifiant Google configuré.</string>
     <string name="auth_not_allowed">Ce compte n’est pas autorisé.</string>
     <string name="auth_failed">Échec de la connexion : %1$s</string>

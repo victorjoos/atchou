@@ -43,3 +43,12 @@ def test_landing_adapts_to_device(tmp_path):
     assert "<svg" not in phone and "Télécharger" in phone
     desktop = c.get("/", headers={"user-agent": "Mozilla/5.0 (X11; Linux x86_64)"}).text
     assert "<svg" in desktop and "Scannez" in desktop and "Télécharger" in desktop
+
+
+def test_privacy_policy_is_public(tmp_path):
+    c = TestClient(create_app(tmp_path))
+    fr = c.get("/privacy")
+    assert fr.status_code == 200 and "Politique de confidentialité" in fr.text
+    en = c.get("/privacy?lang=en")
+    assert en.status_code == 200 and "Privacy policy" in en.text
+    assert 'href="/privacy"' in c.get("/").text
