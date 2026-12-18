@@ -63,8 +63,8 @@ jobs:
           else
             echo "::warning::GOOGLE_SERVICES_JSON_BASE64 secret is missing: the APK will not receive push notifications"
           fi
-      - name: Build the signed release APK
-        run: ./gradlew --no-daemon assembleRelease
+      - name: Build the signed release APK and App Bundle
+        run: ./gradlew --no-daemon assembleRelease bundleRelease
         working-directory: app
         env:
           ATCHOU_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -74,3 +74,7 @@ jobs:
         with:
           name: atchou-apk
           path: app/app/build/outputs/apk/release/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atchou-aab
+          path: app/app/build/outputs/bundle/release/*.aab
