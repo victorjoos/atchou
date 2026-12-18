@@ -44,6 +44,6 @@
     <rect x="64" y="64" width="384" height="384" fill="url(#meshAmber)" />
   </g></g>
 <text x="520" y="250" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-weight="700" font-size="110" fill="#1F1B18">Atchou</text>
-<text x="524" y="315" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="36" fill="#675A52">Envoi des photos explosives</text>
+<text x="524" y="312" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="26" fill="#675A52">Envoi des photos explosives</text>
 <rect x="524" y="345" width="120" height="8" rx="4" fill="#B84A24"/>
 </svg>
