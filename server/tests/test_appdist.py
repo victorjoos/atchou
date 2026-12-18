@@ -10,6 +10,7 @@ def test_no_release_yet(tmp_path):
     assert c.get("/api/app/latest").status_code == 404
     assert c.get("/app/atchou.apk").status_code == 404
     assert "Aucune version" in c.get("/").text
+    assert "play.google.com/apps/internaltest/4700182767597234285" in c.get("/").text
 
 
 def test_favicons_are_public(tmp_path):

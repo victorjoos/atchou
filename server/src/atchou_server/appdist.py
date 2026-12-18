@@ -8,6 +8,11 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 
 APK_NAME = "atchou.apk"
+PLAY_URL = "https://play.google.com/apps/internaltest/4700182767597234285"
+PLAY = (
+    f'<p><a class="btn" href="{PLAY_URL}">Disponible sur Google Play</a></p>'
+    '<p class="meta">Test interne (Internal testing) : réservé aux testeurs invités.</p>'
+)
 STATIC = Path(__file__).parent / "static"
 ICONS = {"favicon.svg": "image/svg+xml", "favicon.ico": "image/x-icon", "apple-touch-icon.png": "image/png"}
 
@@ -136,12 +141,13 @@ def make_router(data_dir: Path) -> APIRouter:
     def landing(request: Request):
         info = latest()
         if info is None:
-            return PAGE.format(body="<p>Aucune version n'est disponible pour le moment.</p>")
+            return PAGE.format(body=PLAY + "<p>Aucune version n'est disponible pour le moment.</p>")
         size = human_size((app_dir / APK_NAME).stat().st_size)
         button = (
             f'<p><a class="btn" href="/app/{APK_NAME}">Télécharger l\'application</a></p>'
             f'<p class="meta">Version {html.escape(str(info["versionName"]))} · {size} · Android</p>'
         )
+        button = PLAY + "<h2>Ou en téléchargement direct</h2>" + button
         if "android" in request.headers.get("user-agent", "").lower():
             return PAGE.format(body=button + INSTALL)
         host = request.headers.get("host", "")
