@@ -18,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.IntentCompat
 import be.lasarriette.atchou.ui.auth.AuthGate
-import be.lasarriette.atchou.ui.update.UpdatePrompt
 import be.lasarriette.atchou.ui.theme.AtchouTheme
 
 class MainActivity : ComponentActivity() {
@@ -37,7 +36,6 @@ class MainActivity : ComponentActivity() {
       AtchouTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
           AuthGate { MainNavigation(shared = shared, onSharedHandled = { shared = emptyList() }) }
-          UpdatePrompt()
         }
       }
     }

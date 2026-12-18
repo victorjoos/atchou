@@ -96,9 +96,6 @@ data class AuthConfig(
 @Serializable
 data class LoginResult(val token: String, val email: String = "", val name: String = "")
 
-@Serializable
-data class AppRelease(val versionCode: Long, val versionName: String, val sha256: String, val url: String)
-
 /** A non-2xx answer; 4xx errors (other than auth, timeout and rate limit) will fail again if retried. */
 class HttpException(val code: Int) : IOException("HTTP $code") {
   val permanent get() = code in 400..499 && code !in listOf(401, 408, 429)
@@ -126,15 +123,6 @@ class ApiClient(
 
   suspend fun authConfig(): AuthConfig = withContext(Dispatchers.IO) {
     execute(Request.Builder().url(url("/auth/config")).build()).use { json.decodeFromString(it.body!!.string()) }
-  }
-
-  /** Latest published APK, or null when the server has none. */
-  suspend fun latestApp(): AppRelease? = withContext(Dispatchers.IO) {
-    http.newCall(Request.Builder().url(url("/api/app/latest")).build()).execute().use {
-      if (it.code == 404) null
-      else if (!it.isSuccessful) throw IOException("HTTP ${it.code}")
-      else json.decodeFromString<AppRelease>(it.body!!.string())
-    }
   }
 
   suspend fun download(path: String, target: java.io.File) = withContext(Dispatchers.IO) {
