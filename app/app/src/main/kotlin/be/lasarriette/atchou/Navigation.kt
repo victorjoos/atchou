@@ -13,6 +13,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import be.lasarriette.atchou.ui.admin.AdminScreen
 import be.lasarriette.atchou.ui.camera.CameraScreen
 import be.lasarriette.atchou.ui.crop.CropScreen
 import be.lasarriette.atchou.ui.detail.OverlayEditScreen
@@ -63,8 +64,9 @@ fun MainNavigation(shared: List<Uri> = emptyList(), onSharedHandled: () -> Unit 
           )
         }
         entry<History> {
-          HistoryScreen(onNewPost = { backStack.removeLastOrNull() }, onOpen = { backStack.add(PostDetail(it)) })
+          HistoryScreen(onNewPost = { backStack.removeLastOrNull() }, onOpen = { backStack.add(PostDetail(it)) }, onAdmin = { backStack.add(Admin) })
         }
+        entry<Admin> { AdminScreen(onBack = { backStack.removeLastOrNull() }) }
         entry<PostDetail> { key ->
           PostDetailScreen(id = key.id, onBack = { backStack.removeLastOrNull() }, onEditDrawing = { backStack.add(OverlayEdit(key.id)) })
         }

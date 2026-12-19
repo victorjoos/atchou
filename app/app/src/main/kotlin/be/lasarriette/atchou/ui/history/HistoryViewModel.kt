@@ -46,6 +46,14 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
 
   val pending = atchou.outbox.pending
 
+  private val _admin = MutableStateFlow(false)
+  /** Whether to offer the admin page; stays false until the server confirms. */
+  val admin: StateFlow<Boolean> = _admin
+
+  fun checkAdmin() {
+    viewModelScope.launch { _admin.value = atchou.api.isAdmin() }
+  }
+
   fun url(path: String) = atchou.api.url(path)
 
   fun authHeader() = atchou.api.authHeader()

@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -95,6 +96,82 @@ data class AuthConfig(
 
 @Serializable
 data class LoginResult(val token: String, val email: String = "", val name: String = "")
+
+@Serializable
+data class AdminDevice(
+  val id: Int,
+  val name: String,
+  @SerialName("last_seen") val lastSeen: String? = null,
+  @SerialName("battery_pct") val batteryPct: Double? = null,
+  @SerialName("battery_mv") val batteryMv: Int? = null,
+  @SerialName("expected_wake") val expectedWake: String? = null,
+  val users: List<String> = emptyList(),
+)
+
+@Serializable
+data class AdminSettings(
+  val children: List<String> = emptyList(),
+  @SerialName("allowed_emails") val allowedEmails: List<String> = emptyList(),
+  val slots: List<String> = emptyList(),
+  @SerialName("window_start") val windowStart: String = "08:00",
+  @SerialName("window_end") val windowEnd: String = "20:00",
+  @SerialName("busy_interval_min") val busyIntervalMin: Int = 30,
+  @SerialName("decay_half_life_days") val decayHalfLifeDays: Double = 30.0,
+)
+
+@Serializable
+data class SenderCount(val sender: String = "", val n: Int = 0)
+
+@Serializable
+data class AdminStats(
+  val posts: Int = 0,
+  val shown: Int = 0,
+  val pinned: Int = 0,
+  @SerialName("by_sender") val bySender: List<SenderCount> = emptyList(),
+  @SerialName("data_bytes") val dataBytes: Long = 0,
+  @SerialName("started_at") val startedAt: String = "",
+)
+
+@Serializable
+data class AdminOverview(
+  val devices: List<AdminDevice> = emptyList(),
+  val settings: AdminSettings = AdminSettings(),
+  @SerialName("admin_emails") val adminEmails: List<String> = emptyList(),
+  @SerialName("push_enabled") val pushEnabled: Boolean = false,
+  @SerialName("push_users") val pushUsers: Map<String, Int> = emptyMap(),
+  @SerialName("log_available") val logAvailable: Boolean = false,
+  @SerialName("log_readable") val logReadable: Boolean = false,
+  val stats: AdminStats = AdminStats(),
+)
+
+@Serializable
+data class AdminNotification(
+  val title: String = "",
+  @SerialName("target_email") val targetEmail: String? = null,
+  @SerialName("created_at") val createdAt: String = "",
+  val sent: Int = 0,
+  val failed: Int = 0,
+)
+
+@Serializable
+data class NotificationResult(val sent: Int = 0, val failed: Int = 0)
+
+@Serializable
+data class NewDeviceResult(val id: Int, val name: String, val token: String)
+
+@Serializable
+data class LogEntry(
+  val ts: Double? = null,
+  val method: String? = null,
+  val uri: String = "",
+  val status: Int? = null,
+  val ip: String? = null,
+  val ua: String = "",
+  val ms: Int = 0,
+)
+
+@Serializable
+private data class AdminMe(val admin: Boolean = false)
 
 /** A non-2xx answer; 4xx errors (other than auth, timeout and rate limit) will fail again if retried. */
 class HttpException(val code: Int) : IOException("HTTP $code") {
@@ -232,5 +309,58 @@ class ApiClient(
   /** Removes the post from [frame] only; null removes it from every frame the user sees. */
   suspend fun deletePost(id: Int, frame: Int? = null) = withContext(Dispatchers.IO) {
     execute(Request.Builder().url(url("/posts/$id" + (frame?.let { "?frame=$it" } ?: ""))).delete().build()).close()
+  }
+
+  private fun jsonBody(obj: kotlinx.serialization.json.JsonObject) = obj.toString().toRequestBody("application/json".toMediaType())
+
+  /** Whether the signed-in user is an administrator; false when the server cannot say. */
+  suspend fun isAdmin(): Boolean = withContext(Dispatchers.IO) {
+    runCatching {
+      execute(Request.Builder().url(url("/admin/me")).build()).use { json.decodeFromString<AdminMe>(it.body!!.string()).admin }
+    }.getOrDefault(false)
+  }
+
+  suspend fun adminOverview(): AdminOverview = withContext(Dispatchers.IO) {
+    execute(Request.Builder().url(url("/admin/overview")).build()).use { json.decodeFromString(it.body!!.string()) }
+  }
+
+  /** Only the keys present in [patch] change (see the server's `SettingsUpdate`). */
+  suspend fun updateAdminSettings(patch: kotlinx.serialization.json.JsonObject): AdminSettings = withContext(Dispatchers.IO) {
+    execute(Request.Builder().url(url("/admin/settings")).put(jsonBody(patch)).build()).use { json.decodeFromString(it.body!!.string()) }
+  }
+
+  suspend fun addDevice(name: String): NewDeviceResult = withContext(Dispatchers.IO) {
+    val body = jsonBody(kotlinx.serialization.json.buildJsonObject { put("name", kotlinx.serialization.json.JsonPrimitive(name)) })
+    execute(Request.Builder().url(url("/admin/devices")).post(body).build()).use { json.decodeFromString(it.body!!.string()) }
+  }
+
+  suspend fun revokeDevice(id: Int) = withContext(Dispatchers.IO) {
+    execute(Request.Builder().url(url("/admin/devices/$id")).delete().build()).close()
+  }
+
+  suspend fun setDeviceUsers(id: Int, emails: List<String>) = withContext(Dispatchers.IO) {
+    val body = jsonBody(kotlinx.serialization.json.buildJsonObject {
+      put("emails", kotlinx.serialization.json.JsonArray(emails.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+    })
+    execute(Request.Builder().url(url("/admin/devices/$id/users")).put(body).build()).close()
+  }
+
+  suspend fun adminNotifications(): List<AdminNotification> = withContext(Dispatchers.IO) {
+    execute(Request.Builder().url(url("/admin/notifications")).build()).use { json.decodeFromString(it.body!!.string()) }
+  }
+
+  /** [email] null sends to every user. */
+  suspend fun sendNotification(title: String, text: String, email: String?): NotificationResult = withContext(Dispatchers.IO) {
+    val body = jsonBody(kotlinx.serialization.json.buildJsonObject {
+      put("title", kotlinx.serialization.json.JsonPrimitive(title))
+      put("body", kotlinx.serialization.json.JsonPrimitive(text))
+      put("email", email?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
+    })
+    execute(Request.Builder().url(url("/admin/notifications")).post(body).build()).use { json.decodeFromString(it.body!!.string()) }
+  }
+
+  suspend fun adminLog(lines: Int = 80, only: String = ""): List<LogEntry> = withContext(Dispatchers.IO) {
+    val u = url("/admin/log").toHttpUrl().newBuilder().addQueryParameter("lines", lines.toString()).addQueryParameter("only", only).build()
+    execute(Request.Builder().url(u).build()).use { json.decodeFromString(it.body!!.string()) }
   }
 }

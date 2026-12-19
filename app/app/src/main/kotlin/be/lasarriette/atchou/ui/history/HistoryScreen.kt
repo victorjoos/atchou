@@ -14,6 +14,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -82,7 +83,7 @@ import be.lasarriette.atchou.data.Post
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HistoryScreen(onNewPost: () -> Unit, onOpen: (Int) -> Unit, viewModel: HistoryViewModel = appViewModel { HistoryViewModel(it) }) {
+fun HistoryScreen(onNewPost: () -> Unit, onOpen: (Int) -> Unit, onAdmin: () -> Unit, viewModel: HistoryViewModel = appViewModel { HistoryViewModel(it) }) {
   val state by viewModel.state.collectAsStateWithLifecycle()
   var showSettings by remember { mutableStateOf(false) }
 
@@ -90,17 +91,20 @@ fun HistoryScreen(onNewPost: () -> Unit, onOpen: (Int) -> Unit, viewModel: Histo
 
   // Also refreshes when a queued post has just been uploaded.
   LaunchedEffect(pending) { viewModel.refresh() }
+  LaunchedEffect(Unit) { viewModel.checkAdmin() }
+  val admin by viewModel.admin.collectAsStateWithLifecycle()
 
   Scaffold(
     topBar = {
       CenterAlignedTopAppBar(
         title = {
-          Row(verticalAlignment = Alignment.CenterVertically) {
+          // The server address (a development override) is reached by long-pressing the title.
+          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { showSettings = true })) {
             Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(48.dp))
             Text(stringResource(R.string.app_name))
           }
         },
-        actions = { TextButton(onClick = { showSettings = true }) { Text(stringResource(R.string.history_server)) } },
+        actions = { if (admin) TextButton(onClick = onAdmin) { Text(stringResource(R.string.history_admin)) } },
       )
     },
     floatingActionButton = { ExtendedFloatingActionButton(onClick = onNewPost) { Text(stringResource(R.string.history_new_post)) } },
