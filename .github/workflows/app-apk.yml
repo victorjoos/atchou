@@ -78,3 +78,22 @@ jobs:
         with:
           name: atchou-aab
           path: app/app/build/outputs/bundle/release/*.aab
+      - name: Check for the Play service account secret
+        id: play
+        env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -n "$PLAY_JSON" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::PLAY_SERVICE_ACCOUNT_JSON secret is not set: skipping the Google Play upload"
+          fi
+      - name: Upload the App Bundle to Google Play (internal testing)
+        if: steps.play.outputs.enabled == 'true'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: be.lasarriette.atchou
+          releaseFiles: app/app/build/outputs/bundle/release/*.aab
+          track: internal
+          status: completed

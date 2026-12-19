@@ -93,3 +93,17 @@ sudo bash -c 'set -a; . /etc/atchou-backup.env; restic snapshots'
 # Restore: stop the stack, then
 #   restic restore latest --target /tmp/restore ; copy into /opt/atchou/data ; restart
 ```
+
+## Google Play upload (internal testing)
+
+`.github/workflows/app-apk.yml` uploads the signed `.aab` to the Play **internal** track
+(release status `completed`) whenever it builds a release (push to `main` that bumps
+`versionCode`, or manual run). It is skipped, without failing, if the secret is not set.
+
+One-time setup:
+
+1. In Play Console, create the app `be.lasarriette.atchou` and upload the first build manually (the API cannot create the first release).
+2. In the Google Cloud console, pick a project and enable the **Google Play Android Developer API**.
+3. IAM > Service accounts: create a service account and add a **JSON key**.
+4. Play Console > Users and permissions > Invite new users: use the service account e-mail and grant the app the permission to release to testing tracks.
+5. GitHub repo > Settings > Secrets and variables > Actions: add `PLAY_SERVICE_ACCOUNT_JSON` with the raw JSON key content (not base64).
