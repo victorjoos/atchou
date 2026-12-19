@@ -98,12 +98,17 @@ sudo bash -c 'set -a; . /etc/atchou-backup.env; restic snapshots'
 
 `.github/workflows/app-apk.yml` uploads the signed `.aab` to the Play **internal** track
 (release status `completed`) whenever it builds a release (push to `main` that bumps
-`versionCode`, or manual run). It is skipped, without failing, if the secret is not set.
+`versionCode`, or manual run). Authentication uses Workload Identity Federation (GitHub OIDC):
+no key is stored. The upload is skipped, without failing, if the variables below are unset.
 
-One-time setup:
+One-time setup (Cloud Console UI):
 
-1. In Play Console, create the app `be.lasarriette.atchou` and upload the first build manually (the API cannot create the first release).
-2. In the Google Cloud console, pick a project and enable the **Google Play Android Developer API**.
-3. IAM > Service accounts: create a service account and add a **JSON key**.
-4. Play Console > Users and permissions > Invite new users: use the service account e-mail and grant the app the permission to release to testing tracks.
-5. GitHub repo > Settings > Secrets and variables > Actions: add `PLAY_SERVICE_ACCOUNT_JSON` with the raw JSON key content (not base64).
+1. Play Console: make sure the app `be.lasarriette.atchou` exists and the first build was uploaded manually (the API cannot create the first release).
+2. Cloud Console > APIs & Services > Library: enable **Google Play Android Developer API**.
+3. IAM & Admin > Service accounts > Create: name `play-publisher`, grant **no** project roles. Note its e-mail `play-publisher@<project-id>.iam.gserviceaccount.com`.
+4. IAM & Admin > Workload Identity Federation > Create pool (e.g. `github`), then add a provider: type **OIDC**, issuer `https://token.actions.githubusercontent.com`, attribute mapping `google.subject = assertion.sub` and `attribute.repository = assertion.repository`, attribute condition `assertion.repository == 'victorjoos/atchou' && assertion.ref == 'refs/heads/main'` (drop the ref part to also allow manual runs from other branches).
+5. Open the pool > **Grant access**: choose the `play-publisher` service account, role **Workload Identity User** (`roles/iam.workloadIdentityUser`), principal `principalSet://iam.googleapis.com/projects/<project-number>/locations/global/workloadIdentityPools/<pool>/attribute.repository/victorjoos/atchou`.
+6. Play Console > Users and permissions > Invite new users: the service account e-mail, app permission **Release to testing tracks** only for Atchou.
+7. GitHub > Settings > Secrets and variables > Actions > **Variables**:
+   - `GCP_WIF_PROVIDER` = `projects/<project-number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>`
+   - `PLAY_PUBLISHER_SERVICE_ACCOUNT` = the service account e-mail
