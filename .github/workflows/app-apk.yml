@@ -40,9 +40,6 @@ jobs:
     needs: check
     if: needs.check.outputs.build == 'true'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -81,29 +78,21 @@ jobs:
         with:
           name: atchou-aab
           path: app/app/build/outputs/bundle/release/*.aab
-      - name: Check for the Google Play publishing configuration
+      - name: Check for the Play service account secret
         id: play
         env:
-          WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
-          PLAY_SA: ${{ vars.PLAY_PUBLISHER_SERVICE_ACCOUNT }}
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
-          if [ -n "$WIF_PROVIDER" ] && [ -n "$PLAY_SA" ]; then
+          if [ -n "$PLAY_JSON" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::GCP_WIF_PROVIDER / PLAY_PUBLISHER_SERVICE_ACCOUNT variables are not set: skipping the Google Play upload"
+            echo "::notice::PLAY_SERVICE_ACCOUNT_JSON secret is not set: skipping the Google Play upload"
           fi
-      - name: Authenticate to Google Cloud (workload identity federation)
-        id: gcp
-        if: steps.play.outputs.enabled == 'true'
-        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
-        with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: ${{ vars.PLAY_PUBLISHER_SERVICE_ACCOUNT }}
       - name: Upload the App Bundle to Google Play (internal testing)
         if: steps.play.outputs.enabled == 'true'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
-          serviceAccountJson: ${{ steps.gcp.outputs.credentials_file_path }}
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: be.lasarriette.atchou
           releaseFiles: app/app/build/outputs/bundle/release/*.aab
           track: internal
